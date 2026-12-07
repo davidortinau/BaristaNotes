@@ -1,0 +1,40 @@
+using BaristaNotes.Core.Hosting;
+using BaristaNotes.Core.Services;
+using Foundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next;
+
+namespace BaristaNotes.SwiftUI;
+
+internal static class Program
+{
+    public static void Main()
+    {
+        var directory = NSFileManager.DefaultManager.GetUrls(
+            NSSearchPathDirectory.LibraryDirectory, NSSearchPathDomain.User)[0].Path
+            ?? throw new IOException("iOS did not provide the app Library directory.");
+        Directory.CreateDirectory(directory);
+        var services = new ServiceCollection();
+        services.AddLogging(builder => builder.AddDebug());
+        services.AddSingleton<IPreferencesStore, PreferencesStore>();
+        services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        var screen = new ShotLogScreen(provider);
+        _ = screen.LoadAsync();
+        NextApplication.Run(screen.Root);
+        GC.KeepAlive(screen);
+    }
+}
+
+internal sealed class PreferencesStore : IPreferencesStore
+{
+    private static NSUserDefaults Store => NSUserDefaults.StandardUserDefaults;
+    public string? Get(string key, string? defaultValue) => Store.StringForKey(key) ?? defaultValue;
+    public int Get(string key, int defaultValue) => Store[key] == null ? defaultValue : (int)Store.IntForKey(key);
+    public double Get(string key, double defaultValue) => Store[key] == null ? defaultValue : Store.DoubleForKey(key);
+    public void Set(string key, string value) => Store.SetString(value, key);
+    public void Set(string key, int value) => Store.SetInt(value, key);
+    public void Set(string key, double value) => Store.SetDouble(value, key);
+    public void Remove(string key) => Store.RemoveObject(key);
+}

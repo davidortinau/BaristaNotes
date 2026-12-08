@@ -16,11 +16,19 @@
     <PackageReference Include="Microsoft.Maui.Essentials.AI" Version="11.0.0-preview.6.26360.8" />
     <PackageReference Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261208.43" />
     <ProjectReference Include="../BaristaNotes.Core/BaristaNotes.Core.csproj" />
+    <ProjectReference Include="../BaristaNotes.Agent.Contracts/BaristaNotes.Agent.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- D16: reuse the UIKit head's native services as they are. -->
     <Compile Include="../BaristaNotes.iOS/NativePhotoLibraryPicker.cs" Link="Native/NativePhotoLibraryPicker.cs" />
     <Compile Include="../BaristaNotes.iOS/NativeAdviceConfiguration.cs" Link="Native/NativeAdviceConfiguration.cs" />
+    <!-- Agent routes: reuse the released app's agent client and text as they are. -->
+    <Compile Include="../BaristaNotes/Services/Agent/AgentApiAddress.cs;../BaristaNotes/Services/Agent/AgentApiClient.cs;../BaristaNotes/Services/Agent/AgentHomeCard.cs;../BaristaNotes/Services/Agent/AgentText.cs;../BaristaNotes/Services/Agent/AgentSnapshotBuilder.cs;../BaristaNotes/Services/Agent/AgentSnapshotMapper.cs" Link="Agent/%(Filename)%(Extension)" />
+    <!-- The linked agent files use the released app's global usings. -->
+    <Using Include="BaristaNotes.Core.Data" />
+    <Using Include="BaristaNotes.Core.Services" />
+    <Using Include="Microsoft.EntityFrameworkCore" />
+    <Using Include="Microsoft.Extensions.Logging" />
     <BundleResource Include="../BaristaNotes.iOS/appsettings.json" LogicalName="appsettings.json" />
     <BundleResource Include="$(MSBuildThisFileDirectory)../BaristaNotes/appsettings.Development.json"
                     LogicalName="appsettings.Development.json"

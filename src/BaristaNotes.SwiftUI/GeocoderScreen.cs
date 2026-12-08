@@ -1,4 +1,5 @@
 using BaristaNotes.Core.Services.Origins;
+using NominatimOriginGeocoder = BaristaNotes.Core.Services.Origins.NominatimOriginGeocoder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Next;

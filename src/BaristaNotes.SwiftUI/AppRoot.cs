@@ -26,6 +26,10 @@ internal sealed class AppRoot : Component
     private readonly ValueRangeSettingsScreen _ranges;
     private readonly ValueRangeEditorScreen _rangeEditor;
     private readonly GeocoderScreen _geocoder;
+    private readonly AgentBudgetScreen _agentBudget;
+    private readonly AgentRoastersScreen _agentRoasters;
+    private readonly CheckInScreen _checkIn;
+    private string _checkInReturn = "settings";
     private readonly DatabaseInitializationService _database;
     private readonly ILogger<AppRoot> _logger;
     private string _page = "drink";
@@ -60,6 +64,13 @@ internal sealed class AppRoot : Component
             (metric, method) => { _rangeEditor!.Open(metric, method); Navigate("range-editor"); });
         _rangeEditor = new ValueRangeEditorScreen(services, () => { _ranges.Reload(); Navigate("ranges"); });
         _geocoder = new GeocoderScreen(services, () => Navigate("settings"));
+        _agentBudget = new AgentBudgetScreen(_settings, () => Navigate("settings"));
+        _agentRoasters = new AgentRoastersScreen(services, Navigate, () => Navigate("settings"));
+        _checkIn = new CheckInScreen(services, Navigate, message =>
+        {
+            Navigate(_checkInReturn);
+            if (message is not null) ShowSuccess(_checkInReturn, message);
+        });
         _equipment = new EquipmentScreen(services, Navigate, id => { _equipmentDetail!.Open(id); Navigate("equipment-detail"); });
         _equipmentDetail = new EquipmentDetailScreen(services, message =>
         {
@@ -104,6 +115,12 @@ internal sealed class AppRoot : Component
         });
     }
 
+    // Released FeedbackService shows a toast on the page that the user returns to.
+    private void ShowSuccess(string page, string message)
+    {
+        if (page == "settings") _settings.ShowSuccess(message);
+    }
+
     private void RetryDatabase()
     {
         SetState(() => _databaseError = null);
@@ -124,6 +141,13 @@ internal sealed class AppRoot : Component
             page = "ranges";
         }
         if (page == "geocoder") _geocoder.Open();
+        if (page == "agent-budget") _agentBudget.Open();
+        if (page == "agent-roasters") _agentRoasters.Open();
+        if (page == "checkin")
+        {
+            _checkInReturn = _page == "activity" ? "activity" : "settings";
+            _checkIn.Open();
+        }
         if (page == "activity") _activity.Load();
         if (page == "beans") _beans.Load();
         if (page == "settings") _settings.Load();
@@ -185,6 +209,9 @@ internal sealed class AppRoot : Component
         "ranges" => new ComponentHost("ranges.host", _ranges),
         "range-editor" => new ComponentHost("range-editor.host", _rangeEditor),
         "geocoder" => new ComponentHost("geocoder.host", _geocoder),
+        "agent-budget" => new ComponentHost("agent-budget.host", _agentBudget),
+        "agent-roasters" => new ComponentHost("agent-roasters.host", _agentRoasters),
+        "checkin" => new ComponentHost("checkin.host", _checkIn),
         _ => new ComponentHost("drink.host", _drink),
     };
 

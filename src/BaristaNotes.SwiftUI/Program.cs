@@ -30,6 +30,16 @@ internal static class Program
         // The logger factory stays alive for the app lifetime: the Apple Intelligence client keeps it.
         var adviceLogging = LoggerFactory.Create(builder => builder.AddDebug());
         BaristaNotes.Native.iOS.NativeAdviceConfiguration.AddAdvice(services, directory, adviceLogging);
+        // Same agent client as Hosting/AgentServiceExtensions.cs: no address means IsConnected is false.
+        var agentApi = BaristaNotes.Services.Agent.AgentApiAddress.Resolve();
+        services.AddHttpClient<BaristaNotes.Services.Agent.AgentApiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.Add("X-Requested-By", "BaristaNotes");
+            if (agentApi is not null)
+                client.BaseAddress = agentApi.AbsoluteUri.EndsWith('/') ? agentApi : new Uri(agentApi.AbsoluteUri + "/");
+        });
+        services.AddSingleton<BaristaNotes.Services.Agent.AgentSnapshotBuilder>();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var root = new AppRoot(provider);
         root.Start();

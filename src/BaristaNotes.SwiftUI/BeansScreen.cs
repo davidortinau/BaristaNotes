@@ -69,7 +69,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             var selected = _origins!.Places.FirstOrDefault(place => place.Id == _place);
             var visible = selected is null ? _beans : _origins.BeansForPlaces([selected.Id]);
             if (selected is not null)
-                tiles.Add(FilterTile(selected.Label, visible.Count));
+                tiles.Add(FilterTile(selected.Location.Name, visible.Count));
             tiles.AddRange(visible.OrderBy(bean => bean.Name, StringComparer.OrdinalIgnoreCase).Select(bean =>
                 Ui.ChevronRow($"beans.row.{bean.Id}", Caption(bean), bean.Name, () => openDetail(bean.Id))));
         }

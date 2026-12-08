@@ -511,12 +511,14 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             [
                 ClockLabel($"{key}.clock", entry.At),
                 Ui.Glyph($"{key}.glyph", glyph, 20, color),
-                new VStack($"{key}.text") { Alignment = HorizontalAlignment.Leading, Spacing = 4, Children = text.ToArray() },
+                // The released tile is a 3-row Auto grid with RowSpacing 4. MAUI keeps the spacing for empty
+                // rows, and the glyph spans all rows. Add the missing spacing to the text column, so that the
+                // 24 pt glyph does not add height to a 1-line title-only tile.
+                new VStack($"{key}.text") { Alignment = HorizontalAlignment.Leading, Spacing = 4, Children = text.ToArray() }
+                    .Padding(EdgeSet.Bottom, 4 * (3 - text.Count)),
             ]
         }
-        // The released tile is a 3-row Auto grid with RowSpacing 4. MAUI keeps the spacing for empty rows,
-        // so the tile is always 8 pt taller than its rows. Add the spacing that the VStack does not.
-        .Padding(new EdgeInsets(12, 16, 12 + 4 * (3 - text.Count), 16))
+        .Padding(new EdgeInsets(12, 16, 12, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
         .Background(Ui.Surface);
     }

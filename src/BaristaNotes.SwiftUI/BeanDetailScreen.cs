@@ -118,10 +118,12 @@ internal sealed class BeanDetailScreen(
         yield return Ui.FieldTile("bean.detail.url", "Roaster URL", _draft.RoasterUrl, "https://… (where to reorder these beans)", text => SetState(() => draft.RoasterUrl = text), size: 18, minHeight: 90);
         yield return Ui.NotesTile("bean.detail.notes", "Notes", _draft.Notes, "Tasting notes, processing method…", text => SetState(() => draft.Notes = text),
             editorHeight: 100, minHeight: 150);
-        if (_error is not null)
-            yield return Ui.ErrorTile("bean.detail.error", _error);
         if (!_draft.IsEditing)
+        {
+            if (_error is not null)
+                yield return Ui.ErrorTile("bean.detail.error", _error);
             yield break;
+        }
         yield return Section("bean.detail.ratings", "Ratings", null,
             _rating is { HasRatings: true } rating
                 ? [Ui.Label("bean.detail.ratings.avg", rating.FormattedAverage, 22, bold: true),
@@ -141,6 +143,9 @@ internal sealed class BeanDetailScreen(
             _shots.Count == 0
                 ? [Ui.Label("bean.detail.shots.none", "No shots recorded with this bean yet", 14, color: Ui.TextSecondary)]
                 : _shots.Select(ShotRow).ToArray());
+        // Released BeanDetailPage adds the error tile after the edit-mode sections.
+        if (_error is not null)
+            yield return Ui.ErrorTile("bean.detail.error", _error);
     }
 
     private static Element Section(string key, string label, Element? trailing, Element[] content) =>

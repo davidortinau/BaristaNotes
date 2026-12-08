@@ -106,8 +106,9 @@ internal static class AgentUi
     };
 
     // Released InfoTile(): micro label over an 18pt bold value; optional leading glyph; chevron or status at the end.
+    // The text fills the space between glyph and trailing, as the released Grid "*" column (ColumnSpacing 12) does.
     public static Element InfoTile(string key, string label, string value, Action? onTap = null,
-        string? glyph = null, Color? glyphColor = null, string? status = null)
+        string? glyph = null, Color? glyphColor = null, string? status = null, string? accessibilityText = null)
     {
         Element trailing = onTap is not null
             ? status is null ? Ui.Glyph($"{key}.chevron", Ui.GlyphChevron, 24) : StatusWithChevron($"{key}.status", status)
@@ -123,8 +124,7 @@ internal static class AgentUi
                     Alignment = HorizontalAlignment.Leading,
                     Spacing = 0,
                     Children = [Ui.Caps($"{key}.label", label).LineLimit(1), Ui.Label($"{key}.value", value, 18, bold: true)]
-                },
-                new Spacer($"{key}.spacer"),
+                }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
                 trailing,
             ]
         }
@@ -134,7 +134,7 @@ internal static class AgentUi
         .ContentShape(Shape.Rectangle);
         return onTap is null
             ? body
-            : new Button(key) { AccessibilityText = $"{label}: {value}", Action = onTap, Children = [body] }
+            : new Button(key) { AccessibilityText = accessibilityText ?? $"{label}: {value}", Action = onTap, Children = [body] }
                 .ButtonStyle(PrimitiveButtonStyle.Plain);
     }
 

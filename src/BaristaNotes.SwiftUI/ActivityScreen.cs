@@ -1,4 +1,5 @@
 using BaristaNotes.Core.Services;
+using BaristaNotes.Services.Agent;
 using BaristaNotes.Core.Services.DTOs;
 using BaristaNotes.Core.Services.Workflows;
 using CoreFoundation;
@@ -10,7 +11,7 @@ using Microsoft.SwiftUI.Next.Elements;
 namespace BaristaNotes.SwiftUI;
 
 // Activity feed. Port of Pages/ActivityFeedPage.cs: header tile, shot rows, empty and error states,
-// the filter sheet, and the bottom bar. The agent card is not moved (see the screen inventory).
+// the agent home card, the filter sheet, and the bottom bar.
 internal sealed class ActivityScreen(ServiceProvider services, Action<string> navigate, Action<int> openShot) : Component
 {
     private const int PageSize = 50;
@@ -25,6 +26,11 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
     private IReadOnlyList<UserProfileDto> _filterPeople = [];
     private int _filteredTotal;
     private readonly ToastState _toast = new();
+    private readonly AgentApiClient _agentApi = services.GetRequiredService<AgentApiClient>();
+    private readonly AgentSnapshotBuilder _agentLocalData = services.GetRequiredService<AgentSnapshotBuilder>();
+    private readonly IPreferencesStore _preferences = services.GetRequiredService<IPreferencesStore>();
+    private AgentHomeCard? _agentCard;
+    private CancellationTokenSource? _agentCardRefresh;
 
     public void ShowSuccess(string message) => SetState(() => _toast.Success(message));
 
@@ -44,6 +50,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         Children =
         [
             Header(),
+            .. _agentCard is null ? Array.Empty<Element>() : [AgentCardTile(_agentCard)],
             Content().Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface),
             Ui.NavRow("activity.nav",
                 Ui.NavTile("activity.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
@@ -171,6 +178,58 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
     }
 
+    // Released AgentCardTile(): AdaptiveTwoLineTile with the kind glyph, label, title and action status.
+    private Element AgentCardTile(AgentHomeCard card) => AgentUi.InfoTile("activity.agent", card.Label, card.Title,
+        () => navigate(card.Kind == AgentHomeCardKind.CheckIn ? "checkin" : "agent"),
+        glyph: card.Kind switch
+        {
+            AgentHomeCardKind.CheckIn => AgentUi.GlyphInventory,
+            AgentHomeCardKind.Working => AgentUi.GlyphAutorenew,
+            _ => AgentUi.GlyphSmartToy,
+        },
+        glyphColor: Ui.Accent, status: card.Action,
+        accessibilityText: $"{card.Label}. {card.Title}. {card.Action}.");
+
+    // Released LoadAgentCardAsync(): never throws; when the API is down the feed has no card.
+    private async Task LoadAgentCardAsync()
+    {
+        if (!_agentApi.IsConnected) return;
+        AgentHomeCard? card;
+        try
+        {
+            var status = await _agentApi.GetStatusAsync();
+            var openBags = status.CheckIn.Due ? (await _agentLocalData.GetOpenBagsAsync()).Count : 0;
+            card = AgentHomeCard.Decide(status, openBags, _preferences.Get(AgentHomeCard.LastSeenRunIdKey, null));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not load the agent card for the activity feed");
+            card = null;
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => _agentCard = card));
+    }
+
+    // Released RefreshAgentCardWhileVisibleAsync(): reload every 3 s until the page is left.
+    private async Task RefreshAgentCardWhileVisibleAsync()
+    {
+        _agentCardRefresh?.Cancel();
+        var refresh = _agentCardRefresh = new CancellationTokenSource();
+        await LoadAgentCardAsync();
+        while (_agentApi.IsConnected && !refresh.IsCancellationRequested)
+        {
+            try { await Task.Delay(TimeSpan.FromSeconds(3), refresh.Token); }
+            catch (OperationCanceledException) { return; }
+            await LoadAgentCardAsync();
+        }
+    }
+
+    // Cancel only. A load still finishing may read the token, so it is not disposed.
+    public void Close()
+    {
+        _agentCardRefresh?.Cancel();
+        _agentCardRefresh = null;
+    }
+
     private string CountText() => _filters.HasFilters
         ? $"{_filteredTotal} of {_total} shots"
         : _total == 1 ? "1 shot" : $"{_total} shots";
@@ -210,7 +269,11 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         Load();
     }
 
-    public void Load() => _ = LoadAsync();
+    public void Load()
+    {
+        _ = LoadAsync();
+        _ = RefreshAgentCardWhileVisibleAsync();
+    }
 
     public async Task LoadAsync()
     {

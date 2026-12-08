@@ -158,6 +158,7 @@ internal sealed class AppRoot : Component
             _memory.Open();
         }
         if (_page == "agent" && page != "agent") _agent.Close();
+        if (_page == "activity" && page != "activity") _activity.Close();
         if (_page == "proposal" && page != "proposal") _proposal.Close();
         if (page == "agent" && _page != "agent")
         {

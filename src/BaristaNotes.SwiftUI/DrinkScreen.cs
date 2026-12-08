@@ -4,6 +4,7 @@ using BaristaNotes.Core.Services;
 using BaristaNotes.Core.Services.DTOs;
 using BaristaNotes.Core.Services.Workflows;
 using CoreFoundation;
+using Foundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Next;
@@ -12,8 +13,8 @@ using Microsoft.SwiftUI.Next.Elements;
 namespace BaristaNotes.SwiftUI;
 
 // New Drink / Edit Drink. Port of Pages/ShotLoggingGridPage.cs: the tile grid, the full-page pickers,
-// the Log Drink tile, and the bottom bar. Voice, photo, and AI advice need services that the spike
-// does not host (see the screen inventory).
+// the Log Drink tile, and the bottom bar. AI advice (edit mode) runs the shared AdviceWorkflow.
+// Voice and photo analysis are not moved yet (see the screen inventory).
 internal sealed class DrinkScreen(ServiceProvider services, Action<string> navigate, Action saved) : Component
 {
     private enum PickerKind { None, BrewMethod, DrinkType, Bag, Rating, DoseIn, Yield, Time, Grind, WaterTemp, People, Machine, Grinder }
@@ -33,11 +34,22 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private string _toast = "";
     private bool _toastShown;
     private string _error = "";
+    private bool _toastError;
+    // Released ShotLoggingGridPage.cs:2409-2522 (AI tile) and Integrations/Popups/ShotAdvicePopup.cs.
+    private AdviceWorkflow? _adviceWorkflow;
+    private AdviceHost? _adviceHost;
+    private CancellationTokenSource? _adviceOwner;
+    private bool _adviceLoading;
+    private double _adviceSweep;
+    private NSTimer? _adviceTimer;
+    private AIAdviceResponseDto? _adviceResult;
+    private bool _advicePromptShown;
 
     public int? ShotId => _shotId;
 
     public void Open(int? shotId)
     {
+        StopAdvice();
         _shotId = shotId;
         _picker = PickerKind.None;
         _ = LoadAsync();
@@ -49,13 +61,36 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             ? new VStack("drink.loading") { Children = [new Progress("drink.loading.spinner"), Ui.Label("drink.loading.text", "Loading...", 14)] }
                 .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface)
             : _picker != PickerKind.None ? ActivePicker() : Grid();
+        // SwiftUI would use .overlay(alignment: .top) { bar }. Next .43 has only a ShapeView overlay and
+        // no ZStack, so the bar sits in a zero-height row above the grid and draws over it (ZIndex).
+        // The host stays in the tree so a loading change does not create the grid again.
+        content = new VStack("drink.advice.loadingHost")
+        {
+            Spacing = 0,
+            Children =
+            [
+                (_adviceLoading ? AdviceLoadingBar() : new Spacer("drink.advice.loading.none"))
+                    .Frame(height: 0, alignment: Alignment.Top).ZIndex(1),
+                content,
+            ],
+        };
+        var advice = new Sheet("drink.advice")
+        {
+            Detents = "large",
+            Destination = _adviceResult is null ? null : AdviceBody(_adviceResult),
+            Dismissed = _ => CloseAdvice(),
+            Children = [content],
+        };
+        // Released FeedbackService: a top pill for 2 s; an error shows the Close glyph, a success a check.
         return new Toast("drink.toast")
         {
             Message = _toast,
             IsPresented = _toastShown,
-            Symbol = "checkmark.circle",
+            Symbol = _toastError ? "xmark" : "checkmark.circle",
+            Duration = 2,
+            Edge = "top",
             Dismissed = _ => SetState(() => _toastShown = false),
-            Children = [content],
+            Children = [advice],
         };
     }
 
@@ -97,11 +132,11 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         if (_error.Length > 0)
             rows.Add(Ui.Label("drink.error", _error, 13, color: Ui.Warning).Padding(8).Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface));
         rows.Add(Ui.NavRow("drink.nav",
-            Ui.NavTile("drink.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
-            Ui.NavTile("drink.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
+            Ui.NavTile("drink.nav.feed", Ui.GlyphFeed, "Activity", () => Leave("activity")),
+            Ui.NavTile("drink.nav.settings", Ui.GlyphSettings, "Settings", () => Leave("settings")),
             Ui.NavTile("drink.nav.voice", Ui.GlyphMic, "Voice", () => ShowToast("Voice needs the AI service")),
             _shotId.HasValue
-                ? Ui.NavTile("drink.nav.ai", Ui.GlyphAi, "Shot advice", () => ShowToast("Shot advice needs the AI service"))
+                ? Ui.NavTile("drink.nav.ai", Ui.GlyphAi, "Get AI advice", RequestAdvice)
                 : Ui.NavTile("drink.nav.camera", Ui.GlyphCamera, "Photo", () => ShowToast("Photo analysis needs the AI service"))));
         return new VStack("drink.grid") { Spacing = 1, Children = rows.ToArray() }
             .Padding(EdgeSet.Horizontal, 1)
@@ -502,7 +537,180 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             body);
     }
 
-    private void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
+    private void ShowToast(string message) => SetState(() => { _toast = message; _toastError = false; _toastShown = true; });
+
+    private void ShowErrorToast(string message) => SetState(() => { _toast = message; _toastError = true; _toastShown = true; });
+
+    private void Leave(string page)
+    {
+        StopAdvice();
+        navigate(page);
+    }
+
+    private void RequestAdvice()
+    {
+        if (_shotId is not int shotId || _adviceWorkflow?.IsActive == true)
+            return;
+        StopAdvice();
+        _adviceHost = new AdviceHost(this);
+        _adviceOwner = new CancellationTokenSource();
+        _adviceWorkflow = new AdviceWorkflow(_adviceHost, services.GetRequiredService<IAIAdviceService>(), _logger);
+        _ = _adviceWorkflow.RunAsync(shotId, _adviceOwner.Token);
+    }
+
+    private void StopAdvice()
+    {
+        _adviceHost?.Detach();
+        _adviceHost = null;
+        _adviceOwner?.Cancel();
+        _adviceOwner = null;
+        _adviceWorkflow?.Dispose();
+        _adviceWorkflow = null;
+        SetAdviceLoading(false);
+        if (_adviceResult is not null)
+            SetState(() => _adviceResult = null);
+    }
+
+    private void SetAdviceLoading(bool loading)
+    {
+        if (loading == _adviceLoading)
+            return;
+        _adviceTimer?.Invalidate();
+        _adviceTimer = null;
+        if (loading)
+        {
+            var started = DateTime.UtcNow;
+            _adviceTimer = NSTimer.CreateRepeatingScheduledTimer(1.0 / 30,
+                _ => SetState(() => _adviceSweep = (DateTime.UtcNow - started).TotalSeconds % 1.0));
+        }
+        SetState(() => { _adviceLoading = loading; _adviceSweep = 0; });
+    }
+
+    private void CloseAdvice() => SetState(() => { _adviceResult = null; _advicePromptShown = false; });
+
+    // Released AdviceLoadingBar: a 120 pt clear-Primary-clear gradient sweeps across the top of the grid
+    // once per second. Next has no LinearGradient and no repeating animation, so 12 opacity steps stand
+    // in for the gradient and an app timer moves them.
+    private Element AdviceLoadingBar()
+    {
+        var steps = Enumerable.Range(0, 12)
+            .Select(i => (Element)new Spacer($"drink.advice.loading.{i}")
+                .Frame(width: 10, height: 4)
+                .Background(Ui.Accent.Opacity(1 - Math.Abs(i - 5.5) / 6)))
+            .ToArray();
+        return new HStack("drink.advice.loading") { Spacing = 0, Children = steps }
+            .Offset(x: -120 + 520 * _adviceSweep, y: 0)
+            .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Frame(height: 4)
+            .ClipShape(Shape.Rectangle)
+            .AccessibilityLabel("Loading AI advice");
+    }
+
+    // ShotAdvicePopup in ActionModalPopup chrome. The chrome is dark brown in both app themes,
+    // so the content uses the dark palette (AppColors.Dark.*).
+    private Element AdviceBody(AIAdviceResponseDto advice)
+    {
+        var chrome = Color.FromHex("#48362E");
+        var textPrimary = Color.FromHex("#F8F6F4");
+        var textSecondary = Color.FromHex("#C5BFBB");
+        var surfaceVariant = Color.FromHex("#7D5A45");
+        var rows = new List<Element>();
+        var adjustments = advice.Adjustments ?? [];
+        if (adjustments.Count == 0)
+            rows.Add(Ui.Label("drink.advice.empty", AdvicePresentation.EmptyAdjustments, 14, color: textSecondary));
+        for (var i = 0; i < adjustments.Count; i++)
+        {
+            rows.Add(new HStack($"drink.advice.row.{i}")
+            {
+                Spacing = 8,
+                Alignment = VerticalAlignment.Top,
+                Children =
+                [
+                    Ui.Label($"drink.advice.row.{i}.bullet", "•", 14, color: textSecondary),
+                    Ui.Label($"drink.advice.row.{i}.text", AdvicePresentation.Adjustment(adjustments[i]), 14, color: textPrimary)
+                        .FixedSize(horizontal: false, vertical: true),
+                ]
+            }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading));
+        }
+        if (!string.IsNullOrWhiteSpace(advice.Reasoning))
+            rows.Add(Ui.Label("drink.advice.reasoning", advice.Reasoning, 13, color: textSecondary).Italic(true)
+                .FixedSize(horizontal: false, vertical: true).Padding(EdgeSet.Top, 4));
+        var source = new List<Element>();
+        if (!string.IsNullOrWhiteSpace(advice.PromptSent))
+        {
+            source.Add(new Button("drink.advice.prompt")
+            {
+                AccessibilityText = _advicePromptShown ? "Hide prompt" : "Show prompt",
+                Action = () => SetState(() => _advicePromptShown = !_advicePromptShown),
+                Children =
+                [
+                    new HStack("drink.advice.prompt.chip")
+                    {
+                        Spacing = 6,
+                        Children =
+                        [
+                            Ui.Label("drink.advice.prompt.glyph", _advicePromptShown ? "▾" : "▸", 12, color: textPrimary),
+                            Ui.Label("drink.advice.prompt.text", _advicePromptShown ? "Hide prompt" : "Show prompt", 12, bold: true, color: textPrimary),
+                        ]
+                    }.Padding(new EdgeInsets(6, 10, 6, 10)).Background(surfaceVariant, Shape.RoundedRectangle(12)),
+                ]
+            }.ButtonStyle(PrimitiveButtonStyle.Plain));
+        }
+        source.Add(Ui.Label("drink.advice.source", advice.Source ?? "", 12, color: textSecondary)
+            .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Trailing));
+        rows.Add(new HStack("drink.advice.sourceRow") { Spacing = 8, Children = source.ToArray() }.Padding(EdgeSet.Top, 8));
+        if (_advicePromptShown && !string.IsNullOrWhiteSpace(advice.PromptSent))
+            rows.Add(Ui.Label("drink.advice.promptText", AdvicePresentation.Prompt(advice.PromptSent!, advice.HistoricalShotsCount), 11, color: textSecondary)
+                .FixedSize(horizontal: false, vertical: true).Padding(EdgeSet.Top, 4));
+        var body = new Scroll("drink.advice.body")
+        {
+            Padding = 0,
+            BackgroundLight = "#48362E",
+            BackgroundDark = "#48362E",
+            Children = [new VStack("drink.advice.rows") { Spacing = 12, Alignment = HorizontalAlignment.Leading, Children = rows.ToArray() }.Padding(EdgeSet.Horizontal, 16)],
+        }.Frame(maxHeight: AdvicePresentation.MaximumBodyHeight(UIKit.UIScreen.MainScreen.Bounds.Height));
+        return new VStack("drink.advice")
+        {
+            Spacing = 16,
+            Children =
+            [
+                Ui.Label("drink.advice.title", AdvicePresentation.Title, 20, bold: true, color: textPrimary)
+                    .Frame(maxWidth: double.PositiveInfinity),
+                body,
+                new Button("drink.advice.close")
+                {
+                    AccessibilityText = "Close",
+                    Action = CloseAdvice,
+                    Children = [Ui.Label("drink.advice.close.text", "Close", 16, bold: true, color: textPrimary)
+                        .Frame(maxWidth: double.PositiveInfinity, minHeight: 50)
+                        .Background(Ui.Accent, Shape.RoundedRectangle(25))],
+                }.ButtonStyle(PrimitiveButtonStyle.Plain),
+            ]
+        }
+        .Padding(24)
+        .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+        .Background(chrome);
+    }
+
+    // The workflow can call back on a thread-pool thread; UI state changes on the main queue.
+    private sealed class AdviceHost(DrinkScreen screen) : IAdviceWorkflowHost
+    {
+        private volatile bool _current = true;
+        public bool IsCurrent => _current;
+        public void Detach() => _current = false;
+        public void SetLoading(bool loading) => OnMain(() => screen.SetAdviceLoading(loading));
+        public Task PresentAsync(AIAdviceResponseDto response, CancellationToken cancellation)
+        {
+            OnMain(() => screen.SetState(() => { screen._adviceResult = response; screen._advicePromptShown = false; }));
+            return Task.CompletedTask;
+        }
+        public void ShowError(string title, string detail) =>
+            OnMain(() => screen.ShowErrorToast(AdvicePresentation.Error(title, detail)));
+        private void OnMain(Action action) => DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (_current) action();
+        });
+    }
 
     public Task LoadAsync() => ExecuteAsync(async provider =>
     {

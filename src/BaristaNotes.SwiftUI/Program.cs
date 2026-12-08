@@ -27,6 +27,9 @@ internal static class Program
             provider.GetRequiredService<IPreferencesStore>(),
             provider.GetRequiredService<ILogger<BaristaNotes.Core.Services.Origins.NominatimOriginGeocoder>>()));
         services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
+        // The logger factory stays alive for the app lifetime: the Apple Intelligence client keeps it.
+        var adviceLogging = LoggerFactory.Create(builder => builder.AddDebug());
+        BaristaNotes.Native.iOS.NativeAdviceConfiguration.AddAdvice(services, directory, adviceLogging);
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var root = new AppRoot(provider);
         root.Start();

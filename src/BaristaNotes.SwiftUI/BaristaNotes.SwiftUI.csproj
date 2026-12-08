@@ -11,13 +11,20 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0-rc.1.26425.128" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-rc.1.26425.128" />
+    <PackageReference Include="Microsoft.Maui.Essentials.AI" Version="11.0.0-preview.6.26360.8" />
     <PackageReference Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261208.43" />
     <ProjectReference Include="../BaristaNotes.Core/BaristaNotes.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- D16: reuse the UIKit head's native services as they are. -->
     <Compile Include="../BaristaNotes.iOS/NativePhotoLibraryPicker.cs" Link="Native/NativePhotoLibraryPicker.cs" />
+    <Compile Include="../BaristaNotes.iOS/NativeAdviceConfiguration.cs" Link="Native/NativeAdviceConfiguration.cs" />
+    <BundleResource Include="../BaristaNotes.iOS/appsettings.json" LogicalName="appsettings.json" />
+    <BundleResource Include="$(MSBuildThisFileDirectory)../BaristaNotes/appsettings.Development.json"
+                    LogicalName="appsettings.Development.json"
+                    Condition="Exists('$(MSBuildThisFileDirectory)../BaristaNotes/appsettings.Development.json')" />
   </ItemGroup>
   <ItemGroup>
     <BundleResource Include="../BaristaNotes/Resources/Fonts/Manrope-Regular.ttf;../BaristaNotes/Resources/Fonts/Manrope-SemiBold.ttf;../BaristaNotes/Resources/Fonts/MaterialSymbols.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />

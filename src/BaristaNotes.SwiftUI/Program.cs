@@ -20,10 +20,12 @@ internal static class Program
         services.AddSingleton<IPreferencesStore, PreferencesStore>();
         services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
-        var screen = new ShotLogScreen(provider);
-        _ = screen.LoadAsync();
-        NextApplication.Run(screen.Root);
-        GC.KeepAlive(screen);
+        var shots = new ShotLogScreen(provider);
+        var beans = new BeansScreen(provider);
+        var root = new AppRoot(shots, beans);
+        _ = shots.LoadAsync().ContinueWith(_ => beans.Load(), TaskScheduler.Default);
+        NextApplication.Run(root.Root);
+        GC.KeepAlive(root);
     }
 }
 

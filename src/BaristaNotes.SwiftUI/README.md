@@ -69,3 +69,18 @@ IL2074 2, IL2071 2, IL2069 2, IL2055 2, IL2093 1. No warnings are suppressed.
 The EF Core warnings are future work.
 
 The Apple SDK `27.2.11039` does not permit `dotnet publish` for simulator RIDs.
+
+## Beans, origin map, and filter journey
+
+The app root is a `Theme` with two tabs: Shots and Beans (`AppRoot.cs`).
+`BeansScreen.cs` shows:
+
+- A MapKit `Map` with one pin for each bean origin. Tap a pin to filter the
+  list. Tap the pin again, or tap "Clear filter", to show all beans.
+- The bean list. Tap a bean to open the detail form. Edit the name, roaster,
+  origin, or notes, then tap "Save bean".
+
+The screen uses the existing `IBeanService` and the same SQLite database as
+the shot log. Accessibility identifiers: `beans.map`, `beans.filter`,
+`beans.filter.clear`, `beans.add`, `bean.{id}`, `bean.name`, `bean.roaster`,
+`bean.origin`, `bean.notes`, and `bean.save`.

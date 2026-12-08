@@ -207,20 +207,23 @@ internal sealed class AppRoot : Component
                     :
                     [
                         Ui.Label("app.init.title", "Database unavailable", 32, bold: true),
-                        Ui.Label("app.init.error", _databaseError, 16, color: Ui.TextSecondary),
+                        Ui.Label("app.init.error", _databaseError, 14, color: Ui.TextSecondary),
                         new Button("app.init.retry")
                         {
                             Action = RetryDatabase,
-                            Children = [Ui.Label("app.init.retry.text", "Try Again", 16, color: Ui.TextPrimary)
-                                .Padding(new EdgeInsets(10, 24, 10, 24))
-                                .Frame(maxWidth: double.PositiveInfinity)
+                            Children = [Ui.Label("app.init.retry.text", "Try Again", 14, color: Ui.OnPrimary)
+                                .Padding(new EdgeInsets(10, 14, 10, 14))
+                                .Frame(maxWidth: double.PositiveInfinity, minHeight: 44)
                                 .Background(Ui.Accent, Shape.RoundedRectangle(8))]
                         }.ButtonStyle(PrimitiveButtonStyle.Plain),
                     ]
             }
             .FixedSize(horizontal: true, vertical: false)
             .Padding(16)
+            // Released ContentPage.SafeAreaEdges defaults to None (edge-to-edge), so its VCenter column
+            // centers in the full window, not in the area under the navigation bar.
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.All)
             .Background(Ui.Surface)
             .NavigationTitle("Starting")
             .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline),

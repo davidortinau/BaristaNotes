@@ -12,6 +12,7 @@ internal static class Ui
     public static readonly Color TextSecondary = Color.Dynamic(Color.FromHex("#7C7067"), Color.FromHex("#C5BFBB"));
     public static readonly Color SurfaceVariant = Color.Dynamic(Color.FromHex("#ECDAC4"), Color.FromHex("#7D5A45"));
     public static readonly Color Accent = Color.FromHex("#86543F");
+    public static readonly Color OnPrimary = Color.FromHex("#F8F6F4");
     public static readonly Color Error = Color.FromHex("#EF5350");
     public static readonly Color Warning = Color.FromHex("#FFA726");
     // Inverted tile: TextPrimary background, Surface text.

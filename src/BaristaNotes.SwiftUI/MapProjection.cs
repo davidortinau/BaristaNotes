@@ -11,13 +11,15 @@ internal static class MapProjection
     // Visible ground height = distance * 2 * tan(15 deg). On 1B3CE771 the projected pins are within 3 pt of the drawn pins.
     internal const double VisibleHeightPerDistance = 0.5359;
 
-    public static (double X, double Y) ToScreen(MapCamera camera, double latitude, double longitude)
+    public static (double X, double Y) ToScreen(MapCameraUpdateContext context, double latitude, double longitude)
     {
-        var groundPerPoint = camera.Distance * VisibleHeightPerDistance / camera.Height;
-        var mercatorPerPoint = groundPerPoint / Math.Cos(camera.Latitude * Math.PI / 180);
-        var dx = Wrap(longitude - camera.Longitude) * Math.PI / 180 * EarthRadius;
-        var dy = MercatorY(latitude) - MercatorY(camera.Latitude);
-        return (camera.Width / 2 + dx / mercatorPerPoint, camera.Height / 2 - dy / mercatorPerPoint);
+        var camera = context.Camera;
+        var center = camera.CenterCoordinate;
+        var groundPerPoint = camera.Distance * VisibleHeightPerDistance / context.Height;
+        var mercatorPerPoint = groundPerPoint / Math.Cos(center.Latitude * Math.PI / 180);
+        var dx = Wrap(longitude - center.Longitude) * Math.PI / 180 * EarthRadius;
+        var dy = MercatorY(latitude) - MercatorY(center.Latitude);
+        return (context.Width / 2 + dx / mercatorPerPoint, context.Height / 2 - dy / mercatorPerPoint);
     }
 
     public static double MeanLongitude(IEnumerable<double> longitudes)

@@ -20,7 +20,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private BeanOriginMapData? _origins;
     // Released BeanManagementPage keeps the selection as an OriginSelection (location keys), not a pin id.
     private OriginSelection? _selection;
-    private MapCamera? _camera;
+    private MapCameraUpdateContext? _camera;
     private IReadOnlyList<OriginCluster> _clusters = [];
     private string _mapPosition = "automatic";
     private bool _loading = true;
@@ -125,26 +125,20 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
 
     // Released BeanMapView.UpdateOriginFeatures: group the locations whose screen points are within
     // OriginClusterer.SeparationDistance, for the current camera. Plain SwiftUI Map has no clustering.
-    private IReadOnlyList<OriginCluster> Cluster(MapCamera? camera)
+    private IReadOnlyList<OriginCluster> Cluster(MapCameraUpdateContext? camera)
     {
         var locations = Locations();
-        if (camera is null || camera.Width <= 0 || camera.Height <= 0 || camera.Distance <= 0)
+        if (camera is null || camera.Width <= 0 || camera.Height <= 0 || camera.Camera.Distance <= 0)
             return locations.Select(location => new OriginCluster([location])).ToArray();
         return OriginClusterer.Build(locations, location => MapProjection.ToScreen(camera, location.Latitude, location.Longitude));
     }
 
-    // The Map callback passes the native binding type; copy it into the public MapCamera record.
-    private void CameraChanged(Microsoft.SwiftUI.Next.Native.Map.NXTMapCamera native)
+    private void CameraChanged(MapCameraUpdateContext camera)
     {
-        var camera = new MapCamera
-        {
-            Reason = native.Reason, Latitude = native.Latitude, Longitude = native.Longitude, Distance = native.Distance,
-            Heading = native.Heading, Pitch = native.Pitch, Width = native.Width, Height = native.Height
-        };
         var clusters = Cluster(camera);
         var changed = !clusters.Select(item => item.Selection.Key).SequenceEqual(_clusters.Select(item => item.Selection.Key));
         _logger.LogDebug("Map camera {Reason} lat {Latitude} lon {Longitude} distance {Distance} size {Width}x{Height}; groups {Groups}",
-            camera.Reason, camera.Latitude, camera.Longitude, camera.Distance, camera.Width, camera.Height,
+            camera.Reason, camera.Camera.CenterCoordinate.Latitude, camera.Camera.CenterCoordinate.Longitude, camera.Camera.Distance, camera.Width, camera.Height,
             string.Join(" | ", clusters.Select(item => item.MarkerLabel)));
         _camera = camera;
         if (changed)

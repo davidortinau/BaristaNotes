@@ -172,10 +172,11 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             CameraChanged = CameraChanged,
             Height = HeroHeight,
             AccessibilityText = "Bean origin map",
+            // The runtime sends an empty id for a tap on the map background. The released map ignores
+            // that tap (BeanMapView.OriginTapped), so only "All beans" clears the filter.
             PinTapped = id =>
             {
-                if (id.Length == 0) SetState(() => _selection = null);
-                else SelectGroup(id);
+                if (id.Length > 0) SelectGroup(id);
             }
         };
     }

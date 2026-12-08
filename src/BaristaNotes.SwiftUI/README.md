@@ -92,7 +92,7 @@ the shot log. Accessibility identifiers: `beans.map`, `beans.filter`,
 `beans.filter.clear`, `beans.add`, `bean.{id}`, `bean.name`, `bean.roaster`,
 `bean.origin`, `bean.notes`, and `bean.save`.
 
-## Package .43 navigation and map
+## Package .44 navigation and map
 
 - The beans list and the bean detail are in one `NavigationStack`
   (`AppRoot.BeansStack()`). The detail is pushed.

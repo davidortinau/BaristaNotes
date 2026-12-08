@@ -111,13 +111,16 @@ internal static class Ui
             Action = onTap,
             Children =
             [
-                Glyph($"{key}.icon", glyph, 32, glyphColor ?? (inverted ? Surface : TextPrimary))
+                Glyph($"{key}.icon", glyph, NavGlyphSize(glyph), glyphColor ?? (inverted ? Surface : TextPrimary))
                     .Padding(new EdgeInsets(18, 16, 30, 16))
                     .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
                     .Background(inverted ? TextPrimary : Surface)
                     .ContentShape(Shape.Rectangle)
             ]
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
+
+    // Released AppIcons: Add, Filter and Ai are 24pt; the other nav icons are 32pt.
+    private static double NavGlyphSize(string glyph) => glyph is GlyphAdd or GlyphFilter or GlyphAi ? 24 : 32;
 
     public static Element NavRow(string key, params Element[] tiles) =>
         new HStack(key) { Spacing = 1, Children = tiles };

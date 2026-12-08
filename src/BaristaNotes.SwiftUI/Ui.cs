@@ -224,11 +224,12 @@ internal static class Ui
         .Frame(maxWidth: double.PositiveInfinity, minHeight: minHeight, alignment: Alignment.TopLeading)
         .Background(Surface);
 
-    public static Element NotesTile(string key, string label, string value, string placeholder, Action<string> changed) =>
+    public static Element NotesTile(string key, string label, string value, string placeholder, Action<string> changed,
+        double editorHeight = 120, double minHeight = 160) =>
         new VStack(key)
         {
             Alignment = HorizontalAlignment.Leading,
-            Spacing = 6,
+            Spacing = 0,
             Children =
             [
                 Caps($"{key}.label", label),
@@ -238,14 +239,14 @@ internal static class Ui
                     Placeholder = placeholder,
                     PlaceholderColorLight = "#7C706780",
                     PlaceholderColorDark = "#C5BFBB80",
-                    MinHeight = 120,
+                    MinHeight = editorHeight,
                     HidesBackground = true,
                     Changed = changed,
                 }.Font(Font.Custom(Regular, 16)).ForegroundStyle(TextPrimary),
             ]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
-        .Frame(maxWidth: double.PositiveInfinity, minHeight: 160, alignment: Alignment.TopLeading)
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: minHeight, alignment: Alignment.TopLeading)
         .Background(Surface);
 
     public static Element ErrorTile(string key, string message) =>

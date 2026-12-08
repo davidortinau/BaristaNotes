@@ -81,7 +81,8 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
         // a late commit cannot write into the next draft after Open().
         var draft = _draft;
         yield return RoastDateTile();
-        yield return Ui.NotesTile("bag.detail.notes", "Notes", _draft.Notes, "From Trader Joe's, gift from friend…", text => SetState(() => draft.Notes = text));
+        yield return Ui.NotesTile("bag.detail.notes", "Notes", _draft.Notes, "From Trader Joe's, gift from friend…", text => SetState(() => draft.Notes = text),
+            editorHeight: 100, minHeight: 150);
         if (_draft.IsEditing)
         {
             yield return Ui.TwoLine("bag.detail.status", "Status", _draft.IsComplete ? "COMPLETE" : "ACTIVE", 22,

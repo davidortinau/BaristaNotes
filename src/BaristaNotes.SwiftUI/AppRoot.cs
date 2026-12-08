@@ -28,6 +28,7 @@ internal sealed class AppRoot : Component
     private readonly GeocoderScreen _geocoder;
     private readonly AgentBudgetScreen _agentBudget;
     private readonly AgentRoastersScreen _agentRoasters;
+    private readonly MemoryScreen _memory;
     private readonly CheckInScreen _checkIn;
     private string _checkInReturn = "settings";
     private readonly DatabaseInitializationService _database;
@@ -66,6 +67,7 @@ internal sealed class AppRoot : Component
         _geocoder = new GeocoderScreen(services, () => Navigate("settings"));
         _agentBudget = new AgentBudgetScreen(_settings, () => Navigate("settings"));
         _agentRoasters = new AgentRoastersScreen(services, Navigate, () => Navigate("settings"));
+        _memory = new MemoryScreen(services, Navigate, () => Navigate("settings"));
         _checkIn = new CheckInScreen(services, Navigate, message =>
         {
             Navigate(_checkInReturn);
@@ -144,6 +146,7 @@ internal sealed class AppRoot : Component
         if (page == "geocoder") _geocoder.Open();
         if (page == "agent-budget") _agentBudget.Open();
         if (page == "agent-roasters") _agentRoasters.Open();
+        if (page == "memory") _memory.Open();
         if (page == "checkin")
         {
             _checkInReturn = _page == "activity" ? "activity" : "settings";
@@ -212,6 +215,7 @@ internal sealed class AppRoot : Component
         "geocoder" => new ComponentHost("geocoder.host", _geocoder),
         "agent-budget" => new ComponentHost("agent-budget.host", _agentBudget),
         "agent-roasters" => new ComponentHost("agent-roasters.host", _agentRoasters),
+        "memory" => new ComponentHost("memory.host", _memory),
         "checkin" => new ComponentHost("checkin.host", _checkIn),
         _ => new ComponentHost("drink.host", _drink),
     };

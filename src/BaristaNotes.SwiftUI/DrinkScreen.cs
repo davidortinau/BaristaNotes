@@ -283,6 +283,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             : new Scroll("picker.list")
             {
                 Padding = 0,
+                Spacing = 0,
                 Lazy = true,
                 ScrollTarget = items.FirstOrDefault(i => i.Selected).Key is { } k ? $"picker.row.{k}" : "",
                 ScrollAnchor = "center",
@@ -365,6 +366,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             RangeBar(range, original),
             new Scroll("picker.values")
             {
+                Padding = 0,
+                Spacing = 0,
                 Lazy = true,
                 ScrollTarget = $"picker.v.{selection.DisplayedValue:0.##}",
                 ScrollAnchor = "center",
@@ -392,6 +395,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         void Stage() { _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; }
         Element Column(string key, IReadOnlyList<int> values, int selected, Action<int> pick) => new Scroll(key)
         {
+            Padding = 0,
+            Spacing = 0,
             Lazy = true,
             ScrollTarget = $"{key}.{selected}",
             ScrollAnchor = "center",
@@ -422,6 +427,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             RangeBar(range, _draft.GrindMicrons ?? range.Default),
             new Scroll("picker.grind.values")
             {
+                Padding = 0,
+                Spacing = 0,
                 Lazy = true,
                 ScrollTarget = $"picker.g.{selection.StagedValue}",
                 ScrollAnchor = "center",
@@ -436,6 +443,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     {
         Element Column(string key, int? selectedId, Action<UserProfileDto> pick) => new Scroll(key)
         {
+            Padding = 0,
+            Spacing = 0,
             Lazy = true,
             ScrollTarget = selectedId is int id ? $"{key}.{id}" : "",
             ScrollAnchor = "center",

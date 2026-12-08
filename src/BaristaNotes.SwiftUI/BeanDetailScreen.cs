@@ -79,7 +79,9 @@ internal sealed class BeanDetailScreen(
             Symbol = "checkmark.circle",
             Dismissed = _ => SetState(() => _toastShown = false),
             Children = [Page(editing, title, body, actions)],
-        };
+        }
+        .NavigationTitle(editing ? "Edit bean" : "New bean")
+        .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline);
     }
 
     private Element Page(bool editing, string title, Element body, Element[] actions) =>

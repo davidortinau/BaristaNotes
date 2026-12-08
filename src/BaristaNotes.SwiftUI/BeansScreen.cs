@@ -40,7 +40,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                     Ui.NavTile("beans.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
                     Ui.NavTile("beans.nav.add", Ui.GlyphAdd, "Add bean", () => openDetail(null), inverted: true))),
         ],
-    };
+    }.ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
 
     private Element Content()
     {

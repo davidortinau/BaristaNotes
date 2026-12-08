@@ -84,3 +84,23 @@ The screen uses the existing `IBeanService` and the same SQLite database as
 the shot log. Accessibility identifiers: `beans.map`, `beans.filter`,
 `beans.filter.clear`, `beans.add`, `bean.{id}`, `bean.name`, `bean.roaster`,
 `bean.origin`, `bean.notes`, and `bean.save`.
+
+## Package .43 navigation and map
+
+- The beans list and the bean detail are in one `NavigationStack`
+  (`AppRoot.BeansStack()`). The detail is pushed. It sets
+  `.NavigationTitle("Edit bean")` with the inline display mode, and the system
+  back button pops it. The beans root hides the navigation bar.
+- Difference from the released app: the released bean detail has no system
+  navigation bar. The Next head shows the bar so that the pushed title shows.
+  The detail keeps its header tile and the CANCEL, DELETE, and SAVE tiles.
+- Put modifiers on the component body root, not on a `ComponentHost`. A
+  modifier on a host logs `NEXT_MODIFIER_ERROR ... Unsupported`.
+- The map uses `Position="automatic"` with `PositionChanged`. An origin filter
+  refits the map to the filtered pins. The earlier `ResetToken` workaround is
+  removed.
+- Known gap: if the detail pops while the keyboard is open, the map pins on the
+  list move up by about 130-145 pt. The map tiles stay correct. Leave the page
+  and come back to rebuild the map. `IgnoresSafeArea(.keyboard)` and a map pan
+  do not fix it. `TextEditor.Focused` has no change callback, so the app cannot
+  close the keyboard before the pop.

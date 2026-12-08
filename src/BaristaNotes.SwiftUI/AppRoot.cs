@@ -180,12 +180,23 @@ internal sealed class AppRoot : Component
         "equipment-detail" => new ComponentHost("equipment-detail.host", _equipmentDetail),
         "profiles" => new ComponentHost("profiles.host", _profiles),
         "profile-detail" => new ComponentHost("profile-detail.host", _profileDetail),
-        "beans" => new ComponentHost("beans.host", _beans),
-        "bean-detail" => new ComponentHost("bean-detail.host", _beanDetail),
+        "beans" or "bean-detail" => BeansStack(),
         "bag-detail" => new ComponentHost("bag-detail.host", _bagDetail),
         "ranges" => new ComponentHost("ranges.host", _ranges),
         "range-editor" => new ComponentHost("range-editor.host", _rangeEditor),
         "geocoder" => new ComponentHost("geocoder.host", _geocoder),
         _ => new ComponentHost("drink.host", _drink),
+    };
+
+    // The bean detail is pushed, so it gets the system back button and its navigation title.
+    // The beans root hides the bar, as the released page does.
+    private Element BeansStack() => new NavigationStack("beans.navigation")
+    {
+        Children = [new ComponentHost("beans.host", _beans)],
+        Path = _page == "bean-detail" ? [new ComponentHost("bean-detail.host", _beanDetail)] : [],
+        PathChanged = count =>
+        {
+            if (count == 0 && _page == "bean-detail") Navigate("beans");
+        },
     };
 }

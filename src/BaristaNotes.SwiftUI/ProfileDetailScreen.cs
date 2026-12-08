@@ -82,8 +82,10 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
         yield return Ui.FieldTile("profile.detail.name", "Name", _draft.Name, "Profile name", text => SetState(() => draft.Name = text));
         yield return PhotoTile();
         yield return ContextTile();
-        if (_error is not null)
-            yield return Ui.ErrorTile("profile.detail.error", _error);
+        // Released row 3 is a zero-height Border when there is no error; it still adds a RowSpacing divider.
+        yield return _error is not null
+            ? Ui.ErrorTile("profile.detail.error", _error)
+            : new Spacer("profile.detail.empty3").Frame(height: 0);
     }
 
     // Released PhotoTile: a hint before the first save, the image picker after it.

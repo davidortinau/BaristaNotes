@@ -1,3 +1,4 @@
+using BaristaNotes.Core.Models;
 using BaristaNotes.Core.Models.Enums;
 using BaristaNotes.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,8 @@ internal sealed class AppRoot : Component
     private readonly ProfileDetailScreen _profileDetail;
     private readonly BeanDetailScreen _beanDetail;
     private readonly BagDetailScreen _bagDetail;
+    private readonly ValueRangeSettingsScreen _ranges;
+    private readonly ValueRangeEditorScreen _rangeEditor;
     private string _page = "drink";
     private ThemeMode _theme;
 
@@ -44,6 +47,9 @@ internal sealed class AppRoot : Component
             Navigate("bean-detail");
             if (message is not null) _beanDetail.ShowToast(message);
         });
+        _ranges = new ValueRangeSettingsScreen(services, () => Navigate("settings"),
+            (metric, method) => { _rangeEditor!.Open(metric, method); Navigate("range-editor"); });
+        _rangeEditor = new ValueRangeEditorScreen(services, () => { _ranges.Reload(); Navigate("ranges"); });
         _equipment = new EquipmentScreen(services, Navigate, id => { _equipmentDetail!.Open(id); Navigate("equipment-detail"); });
         _equipmentDetail = new EquipmentDetailScreen(services, message =>
         {
@@ -70,6 +76,12 @@ internal sealed class AppRoot : Component
         {
             _drink.Open(null);
             page = "drink";
+        }
+        if (page.StartsWith("ranges.", StringComparison.Ordinal)
+            && Enum.TryParse<DrinkValueMetric>(page["ranges.".Length..], out var metric))
+        {
+            _ranges.Open(metric);
+            page = "ranges";
         }
         if (page == "activity") _activity.Load();
         if (page == "beans") _beans.Load();
@@ -104,6 +116,8 @@ internal sealed class AppRoot : Component
         "beans" => new ComponentHost("beans.host", _beans),
         "bean-detail" => new ComponentHost("bean-detail.host", _beanDetail),
         "bag-detail" => new ComponentHost("bag-detail.host", _bagDetail),
+        "ranges" => new ComponentHost("ranges.host", _ranges),
+        "range-editor" => new ComponentHost("range-editor.host", _rangeEditor),
         _ => new ComponentHost("drink.host", _drink),
     };
 }

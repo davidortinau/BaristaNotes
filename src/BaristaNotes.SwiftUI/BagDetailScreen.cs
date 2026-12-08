@@ -84,7 +84,14 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
         yield return RoastDateTile();
         yield return Ui.NotesTile("bag.detail.notes", "Notes", _draft.Notes, "From Trader Joe's, gift from friend…", text => SetState(() => draft.Notes = text),
             editorHeight: 100, minHeight: 150);
-        if (_draft.IsEditing)
+        // The released body grid keeps rows 2-5 when they are empty (EmptyTile, zero height). Its RowSpacing(1) still
+        // draws a divider for each one, so the dividers stack into one wider outline band. Zero-height tiles do the same here.
+        if (!_draft.IsEditing)
+        {
+            for (var row = 2; row <= 4; row++)
+                yield return EmptyTile($"bag.detail.empty{row}");
+        }
+        else
         {
             yield return Ui.TwoLine("bag.detail.status", "Status", _draft.IsComplete ? "COMPLETE" : "ACTIVE", 22,
                 InvertedChip("bag.detail.status.toggle", _draft.IsComplete ? "REACTIVATE" : "MARK COMPLETE", ToggleStatus), () => { }, minHeight: 100);
@@ -102,9 +109,10 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
                 ]
             }.Padding(new EdgeInsets(14, 16, 14, 16)).Frame(maxWidth: double.PositiveInfinity, minHeight: 90, alignment: Alignment.TopLeading).Background(Ui.Surface);
         }
-        if (_error is not null)
-            yield return Ui.ErrorTile("bag.detail.error", _error);
+        yield return _error is not null ? Ui.ErrorTile("bag.detail.error", _error) : EmptyTile("bag.detail.empty5");
     }
+
+    private static Element EmptyTile(string key) => new Spacer(key).Frame(height: 0);
 
     // Next has no DatePicker, so the app steps the roast date by one day. The released page uses a DatePicker
     // with MaximumDate = today; the + step stops at today for the same rule.

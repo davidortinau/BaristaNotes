@@ -31,6 +31,7 @@ internal sealed class AppRoot : Component
     private readonly MemoryScreen _memory;
     private readonly CheckInScreen _checkIn;
     private readonly AgentScreen _agent;
+    private readonly ProposalScreen _proposal;
     private string _memoryReturn = "settings";
     private string _agentReturn = "settings";
     private string _checkInReturn = "settings";
@@ -71,7 +72,8 @@ internal sealed class AppRoot : Component
         _agentBudget = new AgentBudgetScreen(_settings, () => Navigate("settings"));
         _agentRoasters = new AgentRoastersScreen(services, Navigate, () => Navigate("settings"));
         _memory = new MemoryScreen(services, Navigate, () => Navigate(_memoryReturn));
-        _agent = new AgentScreen(services, Navigate, () => Navigate(_agentReturn), _ => { });
+        _agent = new AgentScreen(services, Navigate, () => Navigate(_agentReturn), id => { _proposal!.Open(id); Navigate("proposal"); });
+        _proposal = new ProposalScreen(services, Navigate, () => Navigate("agent"), shotId => { _drink.Open(shotId); Navigate("drink"); });
         _checkIn = new CheckInScreen(services, Navigate, message =>
         {
             Navigate(_checkInReturn);
@@ -156,6 +158,7 @@ internal sealed class AppRoot : Component
             _memory.Open();
         }
         if (_page == "agent" && page != "agent") _agent.Close();
+        if (_page == "proposal" && page != "proposal") _proposal.Close();
         if (page == "agent" && _page != "agent")
         {
             if (_page is "activity" or "settings") _agentReturn = _page;
@@ -247,6 +250,7 @@ internal sealed class AppRoot : Component
         "agent-roasters" => new ComponentHost("agent-roasters.host", _agentRoasters),
         "memory" => new ComponentHost("memory.host", _memory),
         "agent" => new ComponentHost("agent.host", _agent),
+        "proposal" => new ComponentHost("proposal.host", _proposal),
         "checkin" => new ComponentHost("checkin.host", _checkIn),
         _ => new ComponentHost("drink.host", _drink),
     };

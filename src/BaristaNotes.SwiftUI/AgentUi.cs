@@ -174,10 +174,12 @@ internal static class AgentUi
                     Children =
                     [
                         Ui.Caps($"{key}.label", label, color: foreground.Opacity(0.7)).LineLimit(2),
-                        new Spacer($"{key}.spacer"),
-                        busy
-                            ? new Progress($"{key}.busy").Tint(foreground)
-                            : Ui.Glyph($"{key}.glyph", glyph, 28, foreground),
+                        // A flexible bottom-aligned frame, not a Spacer: Next Spacer has no minLength, and the
+                        // SwiftUI default minimum adds about 8 pt that the released Grid("Auto,*") does not have.
+                        (busy
+                            ? (Element)new Progress($"{key}.busy").Tint(foreground)
+                            : Ui.Glyph($"{key}.glyph", glyph, 28, foreground))
+                            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.BottomLeading),
                     ]
                 }
                 .Padding(new EdgeInsets(14, 16, 14, 16))

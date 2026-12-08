@@ -18,6 +18,7 @@ internal sealed class ToastState
     public void Success(string message) => Show(message, "checkmark.circle", 2);
     public void Error(string message) => Show(message, "xmark", 5);
     public void Info(string message) => Show(message, "info.circle", 3);
+    public void Warning(string message) => Show(message, "exclamationmark.triangle", 5);
 
     public void Show(string message, string symbol, double duration)
     {

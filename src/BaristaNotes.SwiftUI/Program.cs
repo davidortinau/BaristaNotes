@@ -16,7 +16,17 @@ internal static class Program
             ?? throw new IOException("iOS did not provide the app Library directory.");
         Directory.CreateDirectory(directory);
         var services = new ServiceCollection();
-        services.AddLogging(builder => builder.AddDebug());
+        services.AddLogging(builder =>
+        {
+            builder.AddDebug();
+#if DEBUG
+            // AddDebug writes only when a debugger is attached. Test-fixture lines also go to the console,
+            // so a simctl --console-pty run log shows when a fixture is active.
+            builder.AddSimpleConsole(options => options.SingleLine = true);
+            builder.AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>(null, LogLevel.None);
+            builder.AddFilter<Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider>("BaristaNotes.SwiftUI.Testing", LogLevel.Information);
+#endif
+        });
         services.AddSingleton<IPreferencesStore, PreferencesStore>();
         services.AddScoped<IImageProcessingService>(provider => new ImageProcessingService(
             directory, provider.GetRequiredService<ILogger<ImageProcessingService>>()));

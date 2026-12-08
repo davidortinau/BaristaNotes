@@ -162,15 +162,16 @@ internal sealed class AppRoot : Component
         if (_page == "proposal" && page != "proposal") _proposal.Close();
         if (page == "agent" && _page != "agent")
         {
-            if (_page is "activity" or "settings") _agentReturn = _page;
-            _agent.Open();
+            var fresh = _page is "activity" or "settings";
+            if (fresh) _agentReturn = _page;
+            _agent.Open(fresh);
         }
         if (page == "checkin")
         {
             _checkInReturn = _page == "activity" ? "activity" : "settings";
             _checkIn.Open();
         }
-        if (page == "activity") _activity.Load();
+        if (page == "activity") _activity.Appear();
         if (page == "beans") _beans.Load();
         if (page == "settings") _settings.Load();
         if (page == "equipment") _equipment.Load();

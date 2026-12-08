@@ -110,9 +110,10 @@ internal static class AgentUi
     public static Element InfoTile(string key, string label, string value, Action? onTap = null,
         string? glyph = null, Color? glyphColor = null, string? status = null, string? accessibilityText = null)
     {
-        Element trailing = onTap is not null
+        // Released AgentTiles.InfoTile adds no trailing view without a tap or a status, so no extra 12 pt spacing.
+        Element? trailing = onTap is not null
             ? status is null ? Ui.Glyph($"{key}.chevron", Ui.GlyphChevron, 24) : StatusWithChevron($"{key}.status", status)
-            : status is not null ? Ui.Caps($"{key}.status", status, color: Ui.Accent) : new Spacer($"{key}.none").Frame(width: 0);
+            : status is not null ? Ui.Caps($"{key}.status", status, color: Ui.Accent) : null;
         var body = new HStack($"{key}.body")
         {
             Spacing = 12,
@@ -125,10 +126,11 @@ internal static class AgentUi
                     Spacing = 0,
                     Children = [Ui.Caps($"{key}.label", label).LineLimit(1), Ui.Label($"{key}.value", value, 18, bold: true)]
                 }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
-                trailing,
+                .. trailing is null ? Array.Empty<Element>() : [trailing],
             ]
         }
-        .Padding(16)
+        // Released tappable tile adds Border StrokeThickness(1) in the surface color: an invisible 1 pt inset.
+        .Padding(onTap is null ? 16 : 17)
         .Frame(maxWidth: double.PositiveInfinity, minHeight: 80)
         .Background(Ui.Surface)
         .ContentShape(Shape.Rectangle);

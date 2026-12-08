@@ -269,7 +269,11 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         Load();
     }
 
-    public void Load()
+    // Reload the shots only. The agent card poll runs only while the page is visible (Appear/Close).
+    public void Load() => _ = LoadAsync();
+
+    // Released OnAppearing(): load the shots and start the 3 s agent card refresh.
+    public void Appear()
     {
         _ = LoadAsync();
         _ = RefreshAgentCardWhileVisibleAsync();

@@ -36,9 +36,24 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     private bool _stopping;
     private HashSet<long> _removingCarts = [];
 
-    public void Open()
+    // fresh: a push from Activity or Settings. Released Shell creates a new AgentPage then,
+    // so no earlier run stays on screen and a failed load shows the full error, not LOST CONTACT.
+    public void Open(bool fresh)
     {
-        SetState(() => { _loading = _status is null; _error = null; });
+        SetState(() =>
+        {
+            if (fresh)
+            {
+                _status = null;
+                _run = null;
+                _ledger = [];
+                _proposals = [];
+                _connectionLost = false;
+                _skippedExpanded = false;
+            }
+            _loading = _status is null;
+            _error = null;
+        });
         _ = LoadAsync();
     }
 

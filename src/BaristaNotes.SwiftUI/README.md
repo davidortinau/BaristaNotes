@@ -88,12 +88,12 @@ the shot log. Accessibility identifiers: `beans.map`, `beans.filter`,
 ## Package .43 navigation and map
 
 - The beans list and the bean detail are in one `NavigationStack`
-  (`AppRoot.BeansStack()`). The detail is pushed. It sets
-  `.NavigationTitle("Edit bean")` with the inline display mode, and the system
-  back button pops it. The beans root hides the navigation bar.
-- Difference from the released app: the released bean detail has no system
-  navigation bar. The Next head shows the bar so that the pushed title shows.
-  The detail keeps its header tile and the CANCEL, DELETE, and SAVE tiles.
+  (`AppRoot.BeansStack()`). The detail is pushed.
+- As in the released app (`Shell.NavBarIsVisible=false`), both pages hide the
+  system navigation bar with
+  `.ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar)`, the
+  equivalent of `.toolbar(.hidden, for: .navigationBar)`. The detail keeps its
+  header tile, and its CANCEL, DELETE, and SAVE tiles pop it.
 - Put modifiers on the component body root, not on a `ComponentHost`. A
   modifier on a host logs `NEXT_MODIFIER_ERROR ... Unsupported`.
 - The map uses `Position="automatic"` with `PositionChanged`. An origin filter

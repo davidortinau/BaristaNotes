@@ -188,8 +188,8 @@ internal sealed class AppRoot : Component
         _ => new ComponentHost("drink.host", _drink),
     };
 
-    // The bean detail is pushed, so it gets the system back button and its navigation title.
-    // The beans root hides the bar, as the released page does.
+    // The bean detail is pushed. Both pages hide the navigation bar, as the released pages do;
+    // the detail CANCEL tile pops.
     private Element BeansStack() => new NavigationStack("beans.navigation")
     {
         Children = [new ComponentHost("beans.host", _beans)],

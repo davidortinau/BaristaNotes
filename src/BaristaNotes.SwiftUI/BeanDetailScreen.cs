@@ -80,8 +80,7 @@ internal sealed class BeanDetailScreen(
             Dismissed = _ => SetState(() => _toastShown = false),
             Children = [Page(editing, title, body, actions)],
         }
-        .NavigationTitle(editing ? "Edit bean" : "New bean")
-        .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline);
+        .ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
     }
 
     private Element Page(bool editing, string title, Element body, Element[] actions) =>

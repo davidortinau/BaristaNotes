@@ -35,18 +35,21 @@ internal sealed class BeanDetailScreen(
 
     public void Open(int? id)
     {
-        _generation++;
-        _draft = new BeanDraft { BeanId = id };
-        _rating = null;
-        _recipes = [];
-        _bags = [];
-        _shots = [];
-        _error = null;
-        _saving = false;
-        _confirmDelete = false;
-        _refreshingRecipes = false;
-        _recipesError = null;
-        _loading = id is > 0;
+        SetState(() =>
+        {
+            _generation++;
+            _draft = new BeanDraft { BeanId = id };
+            _rating = null;
+            _recipes = [];
+            _bags = [];
+            _shots = [];
+            _error = null;
+            _saving = false;
+            _confirmDelete = false;
+            _refreshingRecipes = false;
+            _recipesError = null;
+            _loading = id is > 0;
+        });
         if (_loading)
             _ = LoadAsync(id!.Value, _generation);
     }

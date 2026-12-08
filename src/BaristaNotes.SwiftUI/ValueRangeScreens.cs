@@ -185,9 +185,12 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
 
     public void Open(DrinkValueMetric metric, BrewMethod method)
     {
-        _draft = new RangeEditorDraft(metric, method, _ranges.GetSettings());
-        _error = null;
-        _prompt = Prompt.None;
+        SetState(() =>
+        {
+            _draft = new RangeEditorDraft(metric, method, _ranges.GetSettings());
+            _error = null;
+            _prompt = Prompt.None;
+        });
     }
 
     protected override Element Body()

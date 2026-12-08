@@ -27,17 +27,20 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
 
     public void Open(int? id)
     {
-        _generation++;
-        _photoCancel?.Cancel();
-        _photoCancel = null;
-        _photo = null;
-        _photoBusy = false;
-        _photoError = null;
-        _draft = new ProfileDraft { ProfileId = id };
-        _error = null;
-        _saving = false;
-        _confirmDelete = false;
-        _loading = id is > 0;
+        SetState(() =>
+        {
+            _generation++;
+            _photoCancel?.Cancel();
+            _photoCancel = null;
+            _photo = null;
+            _photoBusy = false;
+            _photoError = null;
+            _draft = new ProfileDraft { ProfileId = id };
+            _error = null;
+            _saving = false;
+            _confirmDelete = false;
+            _loading = id is > 0;
+        });
         if (_loading)
             _ = LoadAsync(id!.Value, _generation);
     }

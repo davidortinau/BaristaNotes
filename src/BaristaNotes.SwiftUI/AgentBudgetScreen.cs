@@ -21,9 +21,12 @@ internal sealed class AgentBudgetScreen(SettingsScreen settings, Action close) :
     public void Open()
     {
         var current = settings.Agent?.Settings;
-        _currency = current?.Currency ?? "EUR";
-        _draft = new Draft(current?.MonthlyBudget.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
-        _error = null;
+        SetState(() =>
+        {
+            _currency = current?.Currency ?? "EUR";
+            _draft = new Draft(current?.MonthlyBudget.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty);
+            _error = null;
+        });
     }
 
     protected override Element Body()

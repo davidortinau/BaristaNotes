@@ -31,12 +31,15 @@ internal sealed class EquipmentDetailScreen(ServiceProvider services, Action<str
 
     public void Open(int? id)
     {
-        _generation++;
-        _draft = new EquipmentDraft { EquipmentId = id };
-        _error = null;
-        _saving = false;
-        _confirmArchive = false;
-        _loading = id is > 0;
+        SetState(() =>
+        {
+            _generation++;
+            _draft = new EquipmentDraft { EquipmentId = id };
+            _error = null;
+            _saving = false;
+            _confirmArchive = false;
+            _loading = id is > 0;
+        });
         if (_loading)
             _ = LoadAsync(id!.Value, _generation);
     }

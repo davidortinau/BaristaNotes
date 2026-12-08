@@ -24,8 +24,11 @@ internal sealed class GeocoderScreen(ServiceProvider services, Action close) : C
 
     public void Open()
     {
-        _draft = new Draft(_geocoder.Endpoint);
-        _error = null;
+        SetState(() =>
+        {
+            _draft = new Draft(_geocoder.Endpoint);
+            _error = null;
+        });
     }
 
     protected override Element Body()

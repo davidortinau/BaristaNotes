@@ -24,14 +24,17 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
 
     public void Open(int beanId, string beanName, int? bagId)
     {
-        _generation++;
-        _draft = new BagDraft { BeanId = beanId, BeanName = beanName, BagId = bagId, RoastDate = DateTime.Today };
-        _shotCount = 0;
-        _rating = null;
-        _error = null;
-        _saving = false;
-        _confirmDelete = false;
-        _loading = bagId is > 0;
+        SetState(() =>
+        {
+            _generation++;
+            _draft = new BagDraft { BeanId = beanId, BeanName = beanName, BagId = bagId, RoastDate = DateTime.Today };
+            _shotCount = 0;
+            _rating = null;
+            _error = null;
+            _saving = false;
+            _confirmDelete = false;
+            _loading = bagId is > 0;
+        });
         if (_loading)
             _ = LoadAsync(bagId!.Value, beanName, _generation);
     }

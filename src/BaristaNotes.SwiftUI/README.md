@@ -1,15 +1,15 @@
 # BaristaNotes SwiftUI Next fit spike
 
 This is a separate native iOS head, not a MAUI port. It uses
-`Microsoft.SwiftUI.Next` `0.2.0-next.20261207.39` and references
+`Microsoft.SwiftUI.Next` `0.2.0-next.20261208.43` and references
 `BaristaNotes.Core` without changes.
 
 ## Run
 
 The project-level `NuGet.Config` points to `lib/swiftui-next` at the repository
 root. `.gitignore` excludes `*.nupkg`, so copy
-`Microsoft.SwiftUI.Next.0.2.0-next.20261207.39.nupkg` (SHA-256
-`3fb56249d0ebfff531d88976568960d21a28f3b4e96c47a6a13f1ca619f2613b`) into that
+`Microsoft.SwiftUI.Next.0.2.0-next.20261208.43.nupkg` (SHA-256
+`869bfad1d39f87b448373684b72484049385d3b799618b58efdfbac93a3be363`) into that
 folder before restore, or change only this project's feed path.
 
 ```sh
@@ -49,7 +49,7 @@ are used with the existing coffee background and tint palette.
 Status: NativeAOT ready (compile only). The app runs on CoreCLR. Do not install
 the NativeAOT build.
 
-Package `.39` has `ios-arm64`, `ios-arm64-simulator`, and `macos` slices. The
+Package `.43` has `ios-arm64`, `ios-arm64-simulator`, and `macos` slices. The
 unsigned device publish compiles:
 
 ```sh

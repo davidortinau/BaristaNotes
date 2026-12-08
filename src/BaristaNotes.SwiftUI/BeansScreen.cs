@@ -15,6 +15,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private List<BeanDto> _beans = [];
     private BeanOriginMapData? _origins;
     private string _place = "";
+    private string _mapPosition = "automatic";
     private bool _loading = true;
     private string? _error;
     private string _toast = "";
@@ -65,12 +66,18 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         : !string.IsNullOrWhiteSpace(bean.Origin) ? bean.Origin
         : "BEAN";
 
+    private void SelectPlace(string place) => SetState(() =>
+    {
+        _place = place;
+        _mapPosition = "automatic";
+    });
+
     private Element MapTile()
     {
-        var places = _origins!.Places;
-        var placeIds = string.Join(",", places.Select(place => place.Id));
-        // Runtime gap: the map does not draw pins again when Pins changes in place. A new key makes a new map view.
-        return new Map($"beans.map.{(uint)placeIds.GetHashCode():x8}")
+        var selected = _origins!.Places.FirstOrDefault(place => place.Id == _place);
+        // "automatic" fits the shown pins, so a filter refits the camera to its one origin pin.
+        var places = selected is null ? _origins.Places : [selected];
+        return new Map("beans.map")
         {
             Pins = places.Select(place => new MapPin
             {
@@ -80,15 +87,11 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                 Longitude = place.Location.Longitude
             }).ToArray(),
             SelectedId = _place,
-            // The camera is applied again only when this token changes: refit when the pin set changes.
-            ResetToken = placeIds,
-            CenterLatitude = Center(places.Select(p => p.Location.Latitude), 15),
-            CenterLongitude = Center(places.Select(p => p.Location.Longitude), 0),
-            LatitudeSpan = Span(places.Select(p => p.Location.Latitude), 170),
-            LongitudeSpan = Span(places.Select(p => p.Location.Longitude), 360),
+            Position = _mapPosition,
+            PositionChanged = position => _mapPosition = position,
             Height = 260,
             AccessibilityText = "Bean origin map",
-            PinTapped = id => SetState(() => _place = id.Length == 0 || id == _place ? "" : id)
+            PinTapped = id => SelectPlace(id.Length == 0 || id == _place ? "" : id)
         };
     }
 
@@ -109,7 +112,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                 new Button("beans.filter.clear")
                 {
                     AccessibilityText = "All beans",
-                    Action = () => SetState(() => _place = ""),
+                    Action = () => SelectPlace(""),
                     Children =
                     [
                         Ui.Label("beans.filter.clear.text", "All beans", 14, color: Ui.Surface)
@@ -147,17 +150,5 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             _error = error;
             _loading = false;
         }));
-    }
-
-    private static double Center(IEnumerable<double> values, double fallback)
-    {
-        var list = values.ToArray();
-        return list.Length == 0 ? fallback : (list.Min() + list.Max()) / 2;
-    }
-
-    private static double Span(IEnumerable<double> values, double maximum)
-    {
-        var list = values.ToArray();
-        return list.Length == 0 ? maximum : Math.Clamp((list.Max() - list.Min()) * 1.6, 30, maximum);
     }
 }

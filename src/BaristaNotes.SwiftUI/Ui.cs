@@ -113,7 +113,7 @@ internal static class Ui
             [
                 Glyph($"{key}.icon", glyph, NavGlyphSize(glyph), glyphColor ?? (inverted ? Surface : TextPrimary))
                     .Padding(new EdgeInsets(18, 16, 30, 16))
-                    .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
+                    .Frame(maxWidth: double.PositiveInfinity, minHeight: 72, maxHeight: double.PositiveInfinity)
                     .Background(inverted ? TextPrimary : Surface)
                     .ContentShape(Shape.Rectangle)
             ]
@@ -122,8 +122,9 @@ internal static class Ui
     // Released AppIcons: Add, Filter and Ai are 24pt; the other nav icons are 32pt.
     private static double NavGlyphSize(string glyph) => glyph is GlyphAdd or GlyphFilter or GlyphAi ? 24 : 32;
 
+    // Released cells share one Grid row, so a 24pt-glyph cell stretches to the 32pt-glyph cell height.
     public static Element NavRow(string key, params Element[] tiles) =>
-        new HStack(key) { Spacing = 1, Children = tiles };
+        new HStack(key) { Spacing = 1, Children = tiles }.FixedSize(horizontal: false, vertical: true);
 
     // Released list and form pages: header tile, body, and bottom row, separated by 1pt Outline lines.
     public static Element Page(string key, Element header, Element body, Element bottom) =>

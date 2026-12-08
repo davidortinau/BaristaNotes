@@ -63,9 +63,10 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
             Children =
             [
                 Ui.Page("ranges.page",
-                    Ui.HeaderTile("ranges.header", "Value ranges", title, Ui.HeaderTitleSize(title)),
-                    Ui.TileScroll("ranges.body", Tiles()),
-                    Ui.NavRow("ranges.actions", Ui.ActionTile("ranges.back", "BACK", back))),
+                    Ui.HeaderTile("ranges.header", "Value ranges", title),
+                    Ui.TileScroll("ranges.body", Tiles(), outlineFill: true),
+                    Ui.NavRow("ranges.actions", Ui.ActionTile("ranges.back", "BACK", back)))
+                    .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
     }
@@ -205,11 +206,12 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
             Children =
             [
                 Ui.Page("range.editor.page",
-                    Ui.HeaderTile("range.editor.header", $"Custom {metric}", title, Ui.HeaderTitleSize(title)),
-                    Ui.TileScroll("range.editor.body", Tiles(_draft)),
+                    Ui.HeaderTile("range.editor.header", $"Custom {metric}", title),
+                    Ui.TileScroll("range.editor.body", Tiles(_draft), outlineFill: true),
                     Ui.NavRow("range.editor.actions",
                         Ui.ActionTile("range.editor.cancel", "CANCEL", Cancel),
-                        Ui.ActionTile("range.editor.save", "SAVE", Save, inverted: true))),
+                        Ui.ActionTile("range.editor.save", "SAVE", Save, inverted: true)))
+                    .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
     }

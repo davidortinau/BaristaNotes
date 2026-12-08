@@ -13,6 +13,7 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
 {
     private readonly ILogger<ProfilesScreen> _logger = services.GetRequiredService<ILogger<ProfilesScreen>>();
     private IReadOnlyList<UserProfileDto> _items = [];
+    private IReadOnlyDictionary<int, byte[]> _photos = new Dictionary<int, byte[]>();
     private bool _loading = true;
     private string _toast = "";
     private bool _toastShown;
@@ -49,16 +50,18 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
             Ui.TwoLine($"profiles.row.{p.Id}", "Member", p.Name, 20,
                 Ui.Glyph($"profiles.row.{p.Id}.chevron", Ui.GlyphChevron, 24),
                 () => openDetail(p.Id),
-                leading: Avatar($"profiles.row.{p.Id}.avatar", 48), spacing: 12)), outlineFill: true)
+                leading: Avatar($"profiles.row.{p.Id}.avatar", 48, _photos.GetValueOrDefault(p.Id)), spacing: 12)), outlineFill: true)
             .Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
     }
 
-    // Released CircularAvatar placeholder: a person glyph in a light grey circle.
-    // A saved photo is not shown: Next has no image view for a sandbox file (runtime gap).
-    public static Element Avatar(string key, double size) =>
-        Ui.Glyph(key + ".glyph", Ui.GlyphPerson, size * 0.5, Color.FromHex("#808080"))
+    // Released CircularAvatar: the photo (aspect fill), or a person glyph, in a light grey circle.
+    public static Element Avatar(string key, double size, byte[]? photo = null) =>
+        (photo is null
+            ? (Element)Ui.Glyph(key + ".glyph", Ui.GlyphPerson, size * 0.5, Color.FromHex("#808080"))
+            : new ByteImage(key + ".image") { Data = photo, ContentMode = "fill", Width = size, Height = size })
             .Frame(width: size, height: size)
             .Background(Color.FromHex("#D3D3D3").Opacity(0.3), Shape.Circle)
+            .ClipShape(Shape.Circle)
             .Overlay(Shape.Circle.StrokeBorder(Color.FromHex("#D3D3D3"), 2), Alignment.Center)
             .Padding(8);
 
@@ -67,15 +70,37 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
     private async Task LoadAsync()
     {
         IReadOnlyList<UserProfileDto> items = _items;
+        var photos = _photos;
         try
         {
             await using var scope = services.CreateAsyncScope();
             items = (await scope.ServiceProvider.GetRequiredService<IUserProfileService>().GetAllProfilesAsync()).ToList();
+            photos = ReadPhotos(scope.ServiceProvider.GetRequiredService<IImageProcessingService>(), items);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load profiles");
         }
-        DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => { _items = items; _loading = false; }));
+        DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => { _items = items; _photos = photos; _loading = false; }));
+    }
+
+    // Released list: CircularAvatar(GetImagePath(AvatarPath)) when ImageExists(AvatarPath).
+    private Dictionary<int, byte[]> ReadPhotos(IImageProcessingService images, IEnumerable<UserProfileDto> items)
+    {
+        var photos = new Dictionary<int, byte[]>();
+        foreach (var p in items)
+        {
+            if (string.IsNullOrEmpty(p.AvatarPath) || !images.ImageExists(p.AvatarPath))
+                continue;
+            try
+            {
+                photos[p.Id] = File.ReadAllBytes(images.GetImagePath(p.AvatarPath));
+            }
+            catch (IOException ex)
+            {
+                _logger.LogWarning(ex, "Failed to read the photo for profile {ProfileId}", p.Id);
+            }
+        }
+        return photos;
     }
 }

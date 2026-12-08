@@ -1,5 +1,6 @@
 using BaristaNotes.Core.Services;
 using BaristaNotes.Core.Services.Workflows;
+using BaristaNotes.Native.iOS;
 using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -19,10 +20,19 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
     private bool _confirmDelete;
     private string? _error;
     private int _generation;
+    private byte[]? _photo;
+    private bool _photoBusy;
+    private string? _photoError;
+    private CancellationTokenSource? _photoCancel;
 
     public void Open(int? id)
     {
         _generation++;
+        _photoCancel?.Cancel();
+        _photoCancel = null;
+        _photo = null;
+        _photoBusy = false;
+        _photoError = null;
         _draft = new ProfileDraft { ProfileId = id };
         _error = null;
         _saving = false;
@@ -88,8 +98,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
             : new Spacer("profile.detail.empty3").Frame(height: 0);
     }
 
-    // Released PhotoTile: a hint before the first save, the image picker after it.
-    // The picker is not moved: Next has no image view for a sandbox file and no photo picker (runtime gap).
+    // Released PhotoTile: a hint before the first save, the ProfileImagePicker after it.
     private Element PhotoTile() =>
         new VStack("profile.detail.photo")
         {
@@ -99,20 +108,149 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
             [
                 Ui.Caps("profile.detail.photo.label", "Photo"),
                 _draft.IsEditing
-                    ? new HStack("profile.detail.photo.row")
-                    {
-                        Children =
-                        [
-                            ProfilesScreen.Avatar("profile.detail.photo.avatar", 100),
-                            Ui.Label("profile.detail.photo.gap", "Photo picking is not available in this build", 14, color: Ui.TextSecondary),
-                        ]
-                    }
+                    ? ImagePicker()
                     : Ui.Label("profile.detail.photo.hint", "Save the profile first to add a photo", 14, color: Ui.TextSecondary),
             ]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)
         .Background(Ui.Surface);
+
+    // Released Components/ProfileImagePicker.cs: avatar 120, then Change Photo and Remove, then progress and error.
+    private Element ImagePicker()
+    {
+        var buttons = new List<Element> { PhotoButton("profile.detail.photo.change", "Change Photo", ChangePhoto) };
+        if (_photo is not null)
+            buttons.Add(PhotoButton("profile.detail.photo.remove", "Remove", RemovePhoto));
+        var children = new List<Element>
+        {
+            ProfilesScreen.Avatar("profile.detail.photo.avatar", 120, _photo),
+            new HStack("profile.detail.photo.buttons") { Spacing = 10, Children = [.. buttons] },
+        };
+        if (_photoBusy)
+            children.Add(new Progress("profile.detail.photo.loading"));
+        if (_photoError is not null)
+            children.Add(Ui.Label("profile.detail.photo.error", _photoError, 14, color: Color.FromHex("#FF0000")));
+        return new VStack("profile.detail.photo.picker") { Spacing = 10, Children = [.. children] }
+            .Frame(maxWidth: double.PositiveInfinity);
+    }
+
+    // Released default Button style: Primary fill, OnPrimary Manrope 14, corner radius 8, padding 14,10, height 44.
+    private Element PhotoButton(string key, string title, Action action) =>
+        new Button(key)
+        {
+            Action = action,
+            Children =
+            [
+                Ui.Label(key + ".text", title, 14, color: Color.FromHex("#F8F6F4"))
+                    .Padding(new EdgeInsets(10, 14, 10, 14))
+                    .Frame(minHeight: 44)
+                    .Background(Ui.Accent, Shape.RoundedRectangle(8))
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain).Disabled(_photoBusy);
+
+    private void ChangePhoto()
+    {
+        if (_photoBusy || _draft.ProfileId is not int id)
+            return;
+        var presenter = Presenter.Top();
+        if (presenter is null)
+        {
+            SetState(() => _photoError = "Failed to update image");
+            return;
+        }
+        var cancel = new CancellationTokenSource();
+        _photoCancel = cancel;
+        SetState(() => { _photoBusy = true; _photoError = null; });
+        _ = ChangePhotoAsync(id, presenter, _generation, cancel.Token);
+    }
+
+    private async Task ChangePhotoAsync(int id, UIKit.UIViewController presenter, int generation, CancellationToken token)
+    {
+        byte[]? photo = null;
+        string? error = null;
+        var cancelled = false;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            var provider = scope.ServiceProvider;
+            var picker = new NativePhotoLibraryPicker(
+                provider.GetRequiredService<ILogger<NativePhotoLibraryPicker>>(),
+                provider.GetRequiredService<IImageProcessingService>());
+            using var stream = await picker.PickAsync(presenter, token);
+            if (stream is null)
+            {
+                cancelled = true;
+            }
+            else
+            {
+                var profiles = provider.GetRequiredService<IUserProfileService>();
+                var result = await profiles.UpdateProfileImageAsync(id, stream);
+                if (result.Success)
+                    photo = await ReadPhotoAsync(profiles, id);
+                else
+                    error = result.ErrorMessage;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to update profile image for profile {ProfileId}", id);
+            error = "Failed to update image";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (generation != _generation)
+                return;
+            SetState(() =>
+            {
+                _photoBusy = false;
+                _photoError = error;
+                if (!cancelled && error is null)
+                    _photo = photo;
+            });
+        });
+    }
+
+    private void RemovePhoto()
+    {
+        if (_photoBusy || _draft.ProfileId is not int id)
+            return;
+        SetState(() => { _photoBusy = true; _photoError = null; });
+        _ = RemovePhotoAsync(id, _generation);
+    }
+
+    private async Task RemovePhotoAsync(int id, int generation)
+    {
+        bool removed = false;
+        string? error = null;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            removed = await scope.ServiceProvider.GetRequiredService<IUserProfileService>().RemoveProfileImageAsync(id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to remove profile image for profile {ProfileId}", id);
+            error = "Failed to remove image";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (generation != _generation)
+                return;
+            SetState(() =>
+            {
+                _photoBusy = false;
+                _photoError = error;
+                if (removed)
+                    _photo = null;
+            });
+        });
+    }
+
+    private static async Task<byte[]?> ReadPhotoAsync(IUserProfileService profiles, int id) =>
+        await profiles.GetProfileImagePathAsync(id) is { } path && File.Exists(path)
+            ? await File.ReadAllBytesAsync(path)
+            : null;
 
     private Element ContextTile()
     {
@@ -211,14 +349,19 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
     {
         string? error = null;
         var draft = new ProfileDraft { ProfileId = id };
+        byte[]? photo = null;
         try
         {
             await using var scope = services.CreateAsyncScope();
-            var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileService>().GetProfileByIdAsync(id);
+            var profiles = scope.ServiceProvider.GetRequiredService<IUserProfileService>();
+            var profile = await profiles.GetProfileByIdAsync(id);
             if (profile is null)
                 error = "Profile not found";
             else
+            {
                 draft.ApplyLoadedData(profile);
+                photo = await ReadPhotoAsync(profiles, id);
+            }
         }
         catch (Exception ex)
         {
@@ -229,7 +372,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
         {
             if (generation != _generation)
                 return;
-            SetState(() => { _draft = draft; _error = error; _loading = false; });
+            SetState(() => { _draft = draft; _photo = photo; _error = error; _loading = false; });
         });
     }
 }

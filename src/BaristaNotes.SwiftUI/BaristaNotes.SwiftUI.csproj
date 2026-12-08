@@ -16,6 +16,10 @@
     <ProjectReference Include="../BaristaNotes.Core/BaristaNotes.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- D16: reuse the UIKit head's native services as they are. -->
+    <Compile Include="../BaristaNotes.iOS/NativePhotoLibraryPicker.cs" Link="Native/NativePhotoLibraryPicker.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <BundleResource Include="../BaristaNotes/Resources/Fonts/Manrope-Regular.ttf;../BaristaNotes/Resources/Fonts/Manrope-SemiBold.ttf;../BaristaNotes/Resources/Fonts/MaterialSymbols.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

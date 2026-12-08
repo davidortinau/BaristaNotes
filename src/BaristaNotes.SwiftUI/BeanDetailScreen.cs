@@ -101,7 +101,9 @@ internal sealed class BeanDetailScreen(
                 Ui.Page("bean.detail.page",
                     Ui.HeaderTile("bean.detail.header", editing ? "Edit bean" : "New bean", title, Ui.HeaderTitleSize(title)),
                     body,
-                    Ui.NavRow("bean.detail.actions", actions)),
+                    Ui.NavRow("bean.detail.actions", actions))
+                // Released BottomNavRow sets SafeAreaEdges None, so the row reaches the screen bottom.
+                .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
 

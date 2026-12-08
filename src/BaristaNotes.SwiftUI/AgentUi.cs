@@ -55,7 +55,7 @@ internal static class AgentUi
             body.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface),
         };
         if (footer is not null)
-            children.Add(footer);
+            children.Add(footer.FixedSize(horizontal: false, vertical: true));
         children.Add(Ui.NavRow($"{key}.nav",
             Ui.NavTile($"{key}.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new"), fillSafeArea: false),
             Ui.NavTile($"{key}.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity"), fillSafeArea: false),

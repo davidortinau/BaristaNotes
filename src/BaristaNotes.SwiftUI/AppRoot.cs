@@ -119,6 +119,7 @@ internal sealed class AppRoot : Component
     private void ShowSuccess(string page, string message)
     {
         if (page == "settings") _settings.ShowSuccess(message);
+        if (page == "activity") _activity.ShowSuccess(message);
     }
 
     private void RetryDatabase()

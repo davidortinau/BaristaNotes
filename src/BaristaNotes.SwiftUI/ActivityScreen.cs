@@ -24,8 +24,11 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
     private IReadOnlyList<BeanFilterOptionDto> _filterBeans = [];
     private IReadOnlyList<UserProfileDto> _filterPeople = [];
     private int _filteredTotal;
+    private readonly AgentToast _toast = new();
 
-    protected override Element Body() => new Sheet("activity.filter")
+    public void ShowSuccess(string message) => SetState(() => _toast.Success(message));
+
+    protected override Element Body() => _toast.Wrap("activity.toast", SetState, new Sheet("activity.filter")
     {
         Destination = _working is null
             ? null
@@ -33,7 +36,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
                 () => ApplyFilters(_working), () => ApplyFilters(new ShotFilterCriteria()), () => SetState(() => _working = null)),
         Dismissed = _ => SetState(() => _working = null),
         Children = [Page()],
-    };
+    });
 
     private Element Page() => new VStack("activity.page")
     {

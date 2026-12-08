@@ -49,7 +49,8 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
                     glyphColor: _filters.HasFilters ? Ui.Accent : null),
                 Ui.NavTile("activity.nav.voice", Ui.GlyphMic, "Voice", () => { })),
         ]
-    }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline);
+    }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
+     .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);
 
     private Element Header() => new VStack("activity.header")
     {

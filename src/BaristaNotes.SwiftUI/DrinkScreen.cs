@@ -102,7 +102,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 : Ui.NavTile("drink.nav.camera", Ui.GlyphCamera, "Photo", () => ShowToast("Photo analysis needs the AI service"))));
         return new VStack("drink.grid") { Spacing = 1, Children = rows.ToArray() }
             .Padding(EdgeSet.Horizontal, 1)
-            .Background(Ui.Outline);
+            .Background(Ui.Outline)
+            .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);
     }
 
     private Element PeopleTile()

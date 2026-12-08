@@ -87,8 +87,8 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
         if (_draft.IsEditing)
         {
             yield return Ui.TwoLine("bag.detail.status", "Status", _draft.IsComplete ? "COMPLETE" : "ACTIVE", 22,
-                InvertedChip("bag.detail.status.toggle", _draft.IsComplete ? "REACTIVATE" : "MARK COMPLETE", ToggleStatus), () => { });
-            yield return Ui.TwoLine("bag.detail.stats", "Shots logged", _shotCount.ToString(), 28, new Spacer("bag.detail.stats.none"), () => { });
+                InvertedChip("bag.detail.status.toggle", _draft.IsComplete ? "REACTIVATE" : "MARK COMPLETE", ToggleStatus), () => { }, minHeight: 100);
+            yield return Ui.TwoLine("bag.detail.stats", "Shots logged", _shotCount.ToString(), 28, new Spacer("bag.detail.stats.none"), () => { }, minHeight: 100);
             yield return new VStack("bag.detail.ratings")
             {
                 Alignment = HorizontalAlignment.Leading,

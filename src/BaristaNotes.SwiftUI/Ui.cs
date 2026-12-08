@@ -169,7 +169,7 @@ internal static class Ui
         };
 
     // Released AdaptiveTwoLineTile: caps label over a bold line, with a trailing element.
-    public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap, Element? leading = null) =>
+    public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap, Element? leading = null, double spacing = 8) =>
         new Button(key)
         {
             AccessibilityText = $"{label}: {subtitle}",
@@ -178,7 +178,7 @@ internal static class Ui
             [
                 new HStack(key + ".body")
                 {
-                    Spacing = 8,
+                    Spacing = spacing,
                     Children =
                     [
                         .. leading is null ? Array.Empty<Element>() : [leading],

@@ -49,7 +49,7 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
             Ui.TwoLine($"profiles.row.{p.Id}", "Member", p.Name, 20,
                 Ui.Glyph($"profiles.row.{p.Id}.chevron", Ui.GlyphChevron, 24),
                 () => openDetail(p.Id),
-                leading: Avatar($"profiles.row.{p.Id}.avatar", 48))), outlineFill: true)
+                leading: Avatar($"profiles.row.{p.Id}.avatar", 48), spacing: 12)), outlineFill: true)
             .Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
     }
 

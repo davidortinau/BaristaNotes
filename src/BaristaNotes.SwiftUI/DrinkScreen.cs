@@ -62,17 +62,17 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             ? new VStack("drink.loading") { Children = [new Progress("drink.loading.spinner"), Ui.Label("drink.loading.text", "Loading...", 14)] }
                 .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface)
             : _picker != PickerKind.None ? ActivePicker() : Grid();
-        // SwiftUI would use .overlay(alignment: .top) { bar }. Next .43 has only a ShapeView overlay and
-        // no ZStack, so the bar sits in a zero-height row above the grid and draws over it (ZIndex).
+        // SwiftUI: content.overlay(alignment: .top) { bar }. Next has only a ShapeView overlay, so an
+        // app CustomLayout places the bar over the grid; the top-aligned frame is the overlay alignment.
         // The host stays in the tree so a loading change does not create the grid again.
-        content = new VStack("drink.advice.loadingHost")
+        content = new CustomLayout("drink.advice.loadingHost")
         {
-            Spacing = 0,
+            Layout = AppOverlayLayout.Instance,
             Children =
             [
-                (_adviceLoading ? AdviceLoadingBar() : new Spacer("drink.advice.loading.none"))
-                    .Frame(height: 0, alignment: Alignment.Top).ZIndex(1),
                 content,
+                (_adviceLoading ? AdviceLoadingBar() : new Spacer("drink.advice.loading.none"))
+                    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top),
             ],
         };
         var advice = new Sheet("drink.advice")

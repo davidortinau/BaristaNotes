@@ -15,5 +15,11 @@
     <key>UIApplicationSupportsMultipleScenes</key><false/>
     <key>UISceneConfigurations</key><dict/>
   </dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Fonts/Manrope-Regular.ttf</string>
+		<string>Fonts/Manrope-SemiBold.ttf</string>
+		<string>Fonts/MaterialSymbols.ttf</string>
+	</array>
 </dict>
 </plist>

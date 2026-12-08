@@ -15,4 +15,7 @@
     <PackageReference Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261207.39" />
     <ProjectReference Include="../BaristaNotes.Core/BaristaNotes.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <BundleResource Include="../BaristaNotes/Resources/Fonts/Manrope-Regular.ttf;../BaristaNotes/Resources/Fonts/Manrope-SemiBold.ttf;../BaristaNotes/Resources/Fonts/MaterialSymbols.ttf" LogicalName="Fonts/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

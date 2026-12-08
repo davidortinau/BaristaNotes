@@ -18,12 +18,12 @@ internal static class Program
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.AddDebug());
         services.AddSingleton<IPreferencesStore, PreferencesStore>();
+        services.AddScoped<IImageProcessingService>(provider => new ImageProcessingService(
+            directory, provider.GetRequiredService<ILogger<ImageProcessingService>>()));
         services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
-        var shots = new ShotLogScreen(provider);
-        var beans = new BeansScreen(provider);
-        var root = new AppRoot(shots, beans);
-        _ = shots.LoadAsync().ContinueWith(_ => beans.Load(), TaskScheduler.Default);
+        var root = new AppRoot(provider);
+        root.Start();
         NextApplication.Run(root.Root);
         GC.KeepAlive(root);
     }

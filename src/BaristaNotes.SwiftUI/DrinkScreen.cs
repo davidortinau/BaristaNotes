@@ -1,0 +1,546 @@
+using BaristaNotes.Core.Models;
+using BaristaNotes.Core.Models.Enums;
+using BaristaNotes.Core.Services;
+using BaristaNotes.Core.Services.DTOs;
+using BaristaNotes.Core.Services.Workflows;
+using CoreFoundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next;
+using Microsoft.SwiftUI.Next.Elements;
+
+namespace BaristaNotes.SwiftUI;
+
+// New Drink / Edit Drink. Port of Pages/ShotLoggingGridPage.cs: the tile grid, the full-page pickers,
+// the Log Drink tile, and the bottom bar. Voice, photo, and AI advice need services that the spike
+// does not host (see the screen inventory).
+internal sealed class DrinkScreen(ServiceProvider services, Action<string> navigate, Action saved) : Component
+{
+    private enum PickerKind { None, BrewMethod, DrinkType, Bag, Rating, DoseIn, Yield, Time, Grind, WaterTemp, People, Machine, Grinder }
+
+    private readonly ILogger<DrinkScreen> _logger = services.GetRequiredService<ILogger<DrinkScreen>>();
+    private readonly IDrinkValueRangeService _ranges = services.GetRequiredService<IDrinkValueRangeService>();
+    private DrinkDraft _draft = new();
+    private int? _shotId;
+    private bool _loading = true;
+    private bool _saving;
+    private PickerKind _picker;
+    private decimal? _pickerValue;
+    private int? _pickerGrind;
+    private bool _pickerChanged;
+    private bool _fullRange;
+    private double _scrollRequest;
+    private string _toast = "";
+    private bool _toastShown;
+    private string _error = "";
+
+    public int? ShotId => _shotId;
+
+    public void Open(int? shotId)
+    {
+        _shotId = shotId;
+        _picker = PickerKind.None;
+        _ = LoadAsync();
+    }
+
+    protected override Element Body()
+    {
+        Element content = _loading
+            ? new VStack("drink.loading") { Children = [new Progress("drink.loading.spinner"), Ui.Label("drink.loading.text", "Loading...", 14)] }
+                .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface)
+            : _picker != PickerKind.None ? ActivePicker() : Grid();
+        return new Toast("drink.toast")
+        {
+            Message = _toast,
+            IsPresented = _toastShown,
+            Symbol = "checkmark.circle",
+            Dismissed = _ => SetState(() => _toastShown = false),
+            Children = [content],
+        };
+    }
+
+    private Element Grid()
+    {
+        var d = _draft;
+        var time = d.ActualTime ?? d.ExpectedTime;
+        Element Row(string key, Element left, Element right) =>
+            new HStack(key) { Spacing = 1, Children = [left, right] }.Frame(maxHeight: double.PositiveInfinity);
+        static Element Tile(string key, string label, string value, Action tap, string? unit = null, bool inverted = false) =>
+            Ui.Tile(key, label, value, tap, unit, inverted, minHeight: 0, clip: key == "drink.rating");
+        var rows = new List<Element>
+        {
+            Row("drink.r0",
+                Tile("drink.method", "Method", d.BrewMethod.DisplayName(), () => OpenPicker(PickerKind.BrewMethod)),
+                Tile("drink.bag", "Bag", BagName(), () => OpenPicker(PickerKind.Bag))),
+            Row("drink.r1",
+                Tile("drink.type", "Drink Type", d.DrinkType, () => OpenPicker(PickerKind.DrinkType)),
+                Tile("drink.rating", "Rating", DrinkDisplay.RatingText(d.Rating), () => OpenPicker(PickerKind.Rating))),
+            Row("drink.r2",
+                Tile("drink.dose", "Dose In", $"{d.DoseIn:0.#}", () => OpenPicker(PickerKind.DoseIn), "g"),
+                Tile("drink.yield", "Yield", $"{d.ExpectedOutput:0.#}", () => OpenPicker(PickerKind.Yield), "g")),
+            Row("drink.r3",
+                Tile("drink.time", "Time", DrinkDisplay.TimeValue(time), () => OpenPicker(PickerKind.Time), DrinkDisplay.TimeUnit(time)),
+                Tile("drink.grind", "Grind", d.GrindMicrons?.ToString() ?? "—", () => OpenPicker(PickerKind.Grind), d.GrindMicrons.HasValue ? "µm" : null)),
+            Row("drink.r4",
+                Tile("drink.temp", "Water Temp", DrinkDisplay.WaterTemperatureValue(d.WaterTempC, d.TempUnit),
+                    () => OpenPicker(PickerKind.WaterTemp), DrinkDisplay.WaterTemperatureUnit(d.WaterTempC, d.TempUnit)),
+                PeopleTile()),
+            Row("drink.r5",
+                Tile("drink.machine", "Machine", EquipmentName(d.SelectedMachineId), () => OpenPicker(PickerKind.Machine)),
+                Tile("drink.grinder", "Grinder", EquipmentName(d.SelectedGrinderId), () => OpenPicker(PickerKind.Grinder))),
+            Tile("drink.save", _shotId.HasValue ? "Update" : "Save", _saving ? "Saving..." : _shotId.HasValue ? "Update" : "Log Drink",
+                () => _ = SaveAsync(), inverted: true).Frame(maxHeight: double.PositiveInfinity),
+        };
+        if (_error.Length > 0)
+            rows.Add(Ui.Label("drink.error", _error, 13, color: Ui.Warning).Padding(8).Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface));
+        rows.Add(Ui.NavRow("drink.nav",
+            Ui.NavTile("drink.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
+            Ui.NavTile("drink.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
+            Ui.NavTile("drink.nav.voice", Ui.GlyphMic, "Voice", () => ShowToast("Voice needs the AI service")),
+            _shotId.HasValue
+                ? Ui.NavTile("drink.nav.ai", Ui.GlyphAi, "Shot advice", () => ShowToast("Shot advice needs the AI service"))
+                : Ui.NavTile("drink.nav.camera", Ui.GlyphCamera, "Photo", () => ShowToast("Photo analysis needs the AI service"))));
+        return new VStack("drink.grid") { Spacing = 1, Children = rows.ToArray() }
+            .Padding(EdgeSet.Horizontal, 1)
+            .Background(Ui.Outline);
+    }
+
+    private Element PeopleTile()
+    {
+        Element Chip(string key, UserProfileDto? person) => new VStack(key)
+        {
+            Spacing = 3,
+            Children =
+            [
+                Avatar($"{key}.avatar", person?.AvatarPath, 40, highlighted: false),
+                Ui.Label($"{key}.name", string.IsNullOrWhiteSpace(person?.Name) ? "—" : person!.Name, 11,
+                    color: string.IsNullOrWhiteSpace(person?.Name) ? Ui.TextSecondary : Ui.TextPrimary).LineLimit(1),
+            ]
+        };
+        return new Button("drink.people")
+        {
+            AccessibilityText = $"Made by {_draft.SelectedMaker?.Name ?? "nobody"} for {_draft.SelectedRecipient?.Name ?? "nobody"}",
+            Action = () => OpenPicker(PickerKind.People),
+            Children =
+            [
+                new VStack("drink.people.body")
+                {
+                    Alignment = HorizontalAlignment.Leading,
+                    Spacing = 0,
+                    Children =
+                    [
+                        Ui.Caps("drink.people.label", "Made by / for"),
+                        new HStack("drink.people.row")
+                        {
+                            Spacing = 8,
+                            Children = [Chip("drink.people.by", _draft.SelectedMaker), Ui.Glyph("drink.people.arrow", Ui.GlyphArrow, 22, Ui.Accent), Chip("drink.people.for", _draft.SelectedRecipient)]
+                        }.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity),
+                    ]
+                }
+                .Padding(new EdgeInsets(14, 16, 14, 16))
+                .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: double.PositiveInfinity, alignment: Alignment.TopLeading)
+                .Background(Ui.Surface)
+                .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+    }
+
+    internal static Element Avatar(string key, string? path, double size, bool highlighted)
+    {
+        Element inner = path is not null && Path.IsPathRooted(path) && File.Exists(path)
+            ? new ByteImage(key + ".image") { Data = File.ReadAllBytes(path), ContentMode = "fill", Width = size, Height = size }
+            : Ui.Glyph(key + ".glyph", Ui.GlyphPerson, size * 0.55, Ui.TextSecondary);
+        return inner
+            .Frame(width: size, height: size)
+            .Background(Ui.TextSecondary.Opacity(0.12), Shape.Circle)
+            .ClipShape(Shape.Circle)
+            .Overlay(Shape.Circle.StrokeBorder(highlighted ? Ui.Accent : Ui.TextSecondary.Opacity(0.4), highlighted ? 3 : 1));
+    }
+
+    private string BagName()
+    {
+        if (_draft.SelectedBagId is not int id) return "—";
+        return _draft.AvailableBags.FirstOrDefault(b => b.Id == id)?.BeanName ?? _draft.BeanName ?? "—";
+    }
+
+    private string EquipmentName(int? id) =>
+        id is null ? "—" : _draft.AvailableEquipment.FirstOrDefault(e => e.Id == id)?.Name ?? "—";
+
+    // Released Open(): with no bags, the bag tile goes to bean setup instead of an empty picker.
+    private void OpenPicker(PickerKind kind)
+    {
+        if (kind == PickerKind.Bag && _draft.AvailableBags.Count == 0)
+        {
+            navigate("beans");
+            return;
+        }
+        SetState(() =>
+        {
+            _picker = kind;
+            _pickerChanged = false;
+            _fullRange = false;
+            _pickerGrind = null;
+            _pickerValue = kind switch
+            {
+                PickerKind.DoseIn => _draft.DoseIn,
+                PickerKind.Yield => _draft.ExpectedOutput,
+                PickerKind.Time => _draft.ActualTime ?? _draft.ExpectedTime,
+                PickerKind.WaterTemp => _draft.WaterTempC.HasValue
+                    ? (Fahrenheit ? (decimal)DrinkDisplay.CelsiusToFahrenheit(_draft.WaterTempC.Value) : _draft.WaterTempC.Value)
+                    : (Fahrenheit ? 200 : 93),
+                _ => null,
+            };
+            _scrollRequest++;
+        });
+    }
+
+    private bool Fahrenheit => _draft.TempUnit == TemperatureUnit.Fahrenheit;
+
+    private void ClosePicker() => SetState(() => { _picker = PickerKind.None; _pickerValue = null; _pickerGrind = null; });
+
+    private Element ActivePicker()
+    {
+        var d = _draft;
+        return _picker switch
+        {
+            PickerKind.BrewMethod => Categorical("Brew Method",
+                BrewMethodExtensions.All.Select(m => (m.ToString(), m.DisplayName(), m == d.BrewMethod)).ToList(),
+                key => Commit(() => ChangeBrewMethod(Enum.Parse<BrewMethod>(key)))),
+            PickerKind.DrinkType => Categorical("Drink Type",
+                d.BrewMethod.DrinkTypesFor().Select(t => (t, t, t == d.DrinkType)).ToList(),
+                key => Commit(() => d.DrinkType = key)),
+            PickerKind.Bag => Categorical("Bag",
+                d.AvailableBags.Select(b => (b.Id.ToString(), $"{b.BeanName} · Roasted {b.FormattedRoastDate}", b.Id == d.SelectedBagId)).ToList(),
+                key => Commit(() => d.SelectedBagId = int.Parse(key))),
+            PickerKind.Rating => Categorical("Rating",
+                Enumerable.Range(0, 5).Select(i => (i.ToString(), new string('★', i + 1) + new string('☆', 4 - i), i == d.Rating)).ToList(),
+                key => Commit(() => d.Rating = int.Parse(key))),
+            PickerKind.Machine => Categorical("Machine", Equipment(EquipmentType.Machine, d.SelectedMachineId),
+                key => Commit(() => d.SelectedMachineId = int.Parse(key)),
+                onClear: () => Commit(() => d.SelectedMachineId = null), empty: "No machines. Add equipment from Settings."),
+            PickerKind.Grinder => Categorical("Grinder", Equipment(EquipmentType.Grinder, d.SelectedGrinderId),
+                key => Commit(() => d.SelectedGrinderId = int.Parse(key)),
+                onClear: () => Commit(() => d.SelectedGrinderId = null), empty: "No grinders. Add equipment from Settings."),
+            PickerKind.DoseIn => Mass("Dose In", _ranges.Resolve(DrinkValueMetric.DoseIn, d.BrewMethod), d.DoseIn, v => d.DoseIn = v),
+            PickerKind.Yield => Mass("Yield", _ranges.Resolve(DrinkValueMetric.Yield, d.BrewMethod), d.ExpectedOutput, v => d.ExpectedOutput = v),
+            PickerKind.Time => Numeric("Time", _ranges.Resolve(DrinkValueMetric.Time, d.BrewMethod), d.ActualTime ?? d.ExpectedTime,
+                v => { d.ActualTime = v; d.ExpectedTime = v; }, v => DrinkDisplay.TimeValue(v) + (DrinkDisplay.TimeUnit(v) ?? "")),
+            PickerKind.WaterTemp => WaterTemp(),
+            PickerKind.Grind => Grind(),
+            PickerKind.People => People(),
+            _ => Grid(),
+        };
+    }
+
+    private List<(string, string, bool)> Equipment(EquipmentType type, int? selected) =>
+        _draft.AvailableEquipment.Where(e => e.Type == type).Select(e => (e.Id.ToString(), e.Name, e.Id == selected)).ToList();
+
+    private void Commit(Action change) => SetState(() =>
+    {
+        change();
+        _picker = PickerKind.None;
+        _pickerValue = null;
+        _pickerGrind = null;
+    });
+
+    private void ChangeBrewMethod(BrewMethod method)
+    {
+        using var scope = services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<DrinkWorkflow>().ChangeBrewMethod(_draft, method, _shotId.HasValue);
+    }
+
+    // Released picker header: Close at the leading edge, centered caps title, Done or Clear at the trailing edge.
+    private static Element PickerHeader(string title, Action close, (string Title, Action Action)? trailing) =>
+        new HStack("picker.header")
+        {
+            Children =
+            [
+                new Button("picker.close") { Action = close, Children = [Ui.Label("picker.close.text", "Close", 16, color: Ui.TextSecondary)] }
+                    .ButtonStyle(PrimitiveButtonStyle.Plain).Frame(minWidth: 64, minHeight: 44, alignment: Alignment.Leading),
+                new Spacer("picker.s1"),
+                Ui.Caps("picker.title", title, 12, 3),
+                new Spacer("picker.s2"),
+                trailing is { } t
+                    ? new Button("picker.trailing") { Action = t.Action, Children = [Ui.Label("picker.trailing.text", t.Title, 16, bold: t.Title == "Done", color: t.Title == "Done" ? Ui.Accent : Ui.TextSecondary)] }
+                        .ButtonStyle(PrimitiveButtonStyle.Plain).Frame(minWidth: 64, minHeight: 44, alignment: Alignment.Trailing)
+                    : new Spacer("picker.trailing.none").Frame(width: 64),
+            ]
+        }.Padding(new EdgeInsets(8, 12, 8, 12));
+
+    private Element PickerPage(string key, params Element[] children) =>
+        new VStack(key) { Spacing = 0, Children = children }
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+            .Background(Ui.Surface);
+
+    private Element Categorical(string title, List<(string Key, string Display, bool Selected)> items, Action<string> select,
+        Action? onClear = null, string? empty = null)
+    {
+        Element body = items.Count == 0
+            ? Ui.Label("picker.empty", empty ?? "Nothing to choose from", 16, color: Ui.TextSecondary)
+                .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            : new Scroll("picker.list")
+            {
+                Lazy = true,
+                ScrollTarget = items.FirstOrDefault(i => i.Selected).Key is { } k ? $"picker.row.{k}" : "",
+                ScrollAnchor = "center",
+                ScrollRequest = _scrollRequest,
+                Children = items.Select(i => PickerRow($"picker.row.{i.Key}", i.Display, i.Selected, () => select(i.Key))).ToArray(),
+            };
+        return PickerPage("picker.categorical", PickerHeader(title, ClosePicker, onClear is null ? null : ("Clear", onClear)), body);
+    }
+
+    private static Element PickerRow(string key, string text, bool selected, Action tap) =>
+        new Button(key)
+        {
+            AccessibilityText = text,
+            AccessibilitySelected = selected,
+            Action = tap,
+            Children =
+            [
+                new HStack(key + ".body")
+                {
+                    Children =
+                    [
+                        Ui.Label(key + ".text", text, selected ? 28 : 22, bold: selected, color: selected ? Ui.Accent : Ui.TextPrimary),
+                        new Spacer(key + ".spacer"),
+                        selected ? Ui.Label(key + ".dot", "●", 14, color: Ui.Accent) : new Spacer(key + ".nodot").Frame(width: 0),
+                    ]
+                }
+                .Padding(new EdgeInsets(18, 24, 18, 24))
+                .Frame(maxWidth: double.PositiveInfinity)
+                .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+
+    private Element RangeBar(EffectiveDrinkValueRange range, decimal original)
+    {
+        var outside = !range.Range.Contains(original);
+        var description = DrinkDisplay.RangeDescription(range, original, _fullRange);
+        return new Button("picker.range")
+        {
+            AccessibilityText = $"{description} {(_fullRange ? "Show preferred range." : "Show full allowed range.")}",
+            Action = () => SetState(() => { _fullRange = !_fullRange; _scrollRequest++; }),
+            Children =
+            [
+                new HStack("picker.range.body")
+                {
+                    Children =
+                    [
+                        Ui.Label("picker.range.text", description, 12, color: outside ? Ui.Warning : Ui.TextSecondary),
+                        new Spacer("picker.range.spacer"),
+                        Ui.Caps("picker.range.toggle", _fullRange ? "Preferred" : "Full range", 11, 1, Ui.Accent),
+                    ]
+                }
+                .Padding(new EdgeInsets(10, 16, 10, 16))
+                .Frame(maxWidth: double.PositiveInfinity, minHeight: 44)
+                .Background(Ui.TextPrimary.Opacity(0.05))
+                .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+    }
+
+    private static Element ValueRow(string key, string text, bool selected, Action tap, bool preferred = true) =>
+        new Button(key)
+        {
+            AccessibilityText = text,
+            AccessibilitySelected = selected,
+            Action = tap,
+            Children =
+            [
+                Ui.Label(key + ".text", text, selected ? 56 : preferred ? 32 : 20, bold: selected,
+                        color: selected ? Ui.Accent : preferred ? Ui.TextPrimary : Ui.TextSecondary.Opacity(0.5))
+                    .Frame(maxWidth: double.PositiveInfinity, minHeight: selected ? 96 : preferred ? 72 : 48)
+                    .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+
+    private Element Numeric(string title, EffectiveDrinkValueRange range, decimal original, Action<decimal> done, Func<decimal, string> format)
+    {
+        var selection = new NumericPickerState(range, original, _pickerValue, _pickerChanged, _fullRange);
+        return PickerPage("picker.numeric",
+            PickerHeader(title, ClosePicker, ("Done", () => Commit(() => done(selection.DoneValue)))),
+            RangeBar(range, original),
+            new Scroll("picker.values")
+            {
+                Lazy = true,
+                ScrollTarget = $"picker.v.{selection.DisplayedValue:0.##}",
+                ScrollAnchor = "center",
+                ScrollRequest = _scrollRequest,
+                Children = selection.Values.Select(v => ValueRow($"picker.v.{v:0.##}", format(v), v == selection.DisplayedValue,
+                    () => SetState(() => { selection.Select(v); _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; }))).ToArray(),
+            });
+    }
+
+    private Element WaterTemp()
+    {
+        var f = Fahrenheit;
+        var span = f ? new DrinkValueRange(150, 212) : new DrinkValueRange(65, 100);
+        var range = new EffectiveDrinkValueRange(span, span, f ? 200 : 93, f ? 1m : 0.5m, f ? "F" : "C", ValueRangeSource.Auto);
+        var original = _draft.WaterTempC is decimal c ? (f ? (decimal)Math.Round(DrinkDisplay.CelsiusToFahrenheit(c)) : c) : range.Default;
+        var unit = f ? "°F" : "°C";
+        return Numeric("Water Temp", range, original,
+            v => _draft.WaterTempC = f ? DrinkDisplay.FahrenheitToCelsius((double)v) : v,
+            v => $"{v.ToString(f ? "0" : "0.#")}{unit}");
+    }
+
+    private Element Mass(string title, EffectiveDrinkValueRange range, decimal original, Action<decimal> done)
+    {
+        var selection = new MassPickerState(range, original, _pickerValue, _pickerChanged, _fullRange);
+        void Stage() { _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; }
+        Element Column(string key, IReadOnlyList<int> values, int selected, Action<int> pick) => new Scroll(key)
+        {
+            Lazy = true,
+            ScrollTarget = $"{key}.{selected}",
+            ScrollAnchor = "center",
+            ScrollRequest = _scrollRequest,
+            Children = values.Select(v => ValueRow($"{key}.{v}", v.ToString(), v == selected, () => SetState(() => { pick(v); Stage(); }))).ToArray(),
+        };
+        return PickerPage("picker.mass",
+            PickerHeader(title, ClosePicker, ("Done", () => Commit(() => done(selection.DoneValue)))),
+            RangeBar(range, original),
+            new HStack("picker.mass.columns")
+            {
+                Children =
+                [
+                    Column("picker.whole", selection.WholeValues, selection.SelectedWhole, selection.SelectWhole),
+                    Ui.Label("picker.mass.dot", ".", 48, color: Ui.TextSecondary),
+                    Column("picker.tenth", selection.TenthValues, selection.SelectedTenth, selection.SelectTenth),
+                    Ui.Label("picker.mass.unit", "g", 20, color: Ui.TextSecondary).Padding(EdgeSet.Trailing, 16),
+                ]
+            }.Frame(maxHeight: double.PositiveInfinity));
+    }
+
+    private Element Grind()
+    {
+        var range = _ranges.Resolve(DrinkValueMetric.GrindMicrons, _draft.BrewMethod);
+        var selection = new GrindPickerState(range, _draft.GrindMicrons, _pickerGrind, _pickerChanged, _fullRange);
+        return PickerPage("picker.grind",
+            PickerHeader("Grind", ClosePicker, ("Done", () => Commit(() => _draft.GrindMicrons = selection.DoneValue))),
+            RangeBar(range, _draft.GrindMicrons ?? range.Default),
+            new Scroll("picker.grind.values")
+            {
+                Lazy = true,
+                ScrollTarget = $"picker.g.{selection.StagedValue}",
+                ScrollAnchor = "center",
+                ScrollRequest = _scrollRequest,
+                Children = selection.Values.Select(v => ValueRow($"picker.g.{v}", $"{v} µm", v == selection.StagedValue,
+                    () => SetState(() => { selection.Select(v); _pickerGrind = selection.StagedValue; _pickerChanged = selection.HasChanged; }),
+                    selection.IsPreferred(v))).ToArray(),
+            });
+    }
+
+    private Element People()
+    {
+        Element Column(string key, int? selectedId, Action<UserProfileDto> pick) => new Scroll(key)
+        {
+            Lazy = true,
+            ScrollTarget = selectedId is int id ? $"{key}.{id}" : "",
+            ScrollAnchor = "center",
+            ScrollRequest = _scrollRequest,
+            Children = _draft.AvailableUsers.Select(u =>
+            {
+                var selected = u.Id == selectedId;
+                return (Element)new Button($"{key}.{u.Id}")
+                {
+                    AccessibilityText = u.Name,
+                    AccessibilitySelected = selected,
+                    Action = () => SetState(() => pick(u)),
+                    Children =
+                    [
+                        new VStack($"{key}.{u.Id}.body")
+                        {
+                            Spacing = 6,
+                            Children =
+                            [
+                                Avatar($"{key}.{u.Id}.avatar", u.AvatarPath, selected ? 72 : 52, selected),
+                                Ui.Label($"{key}.{u.Id}.name", u.Name, selected ? 18 : 14, bold: selected, color: selected ? Ui.Accent : Ui.TextPrimary),
+                            ]
+                        }.Padding(EdgeSet.Vertical, 12).Frame(maxWidth: double.PositiveInfinity).ContentShape(Shape.Rectangle)
+                    ]
+                }.ButtonStyle(PrimitiveButtonStyle.Plain);
+            }).ToArray(),
+        };
+        Element body = _draft.AvailableUsers.Count == 0
+            ? Ui.Label("people.empty", "No people. Add a profile from Settings.", 16, color: Ui.TextSecondary)
+                .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            : new HStack("people.columns")
+            {
+                Spacing = 0,
+                Children =
+                [
+                    Column("people.by", _draft.SelectedMaker?.Id, u => _draft.SelectedMaker = u),
+                    new Divider("people.divider"),
+                    Column("people.for", _draft.SelectedRecipient?.Id, u => _draft.SelectedRecipient = u),
+                ]
+            }.Frame(maxHeight: double.PositiveInfinity);
+        return PickerPage("picker.people",
+            PickerHeader("Made by / for", ClosePicker, ("Done", ClosePicker)),
+            new HStack("people.caps")
+            {
+                Children =
+                [
+                    Ui.Caps("people.caps.by", "By", 11).Frame(maxWidth: double.PositiveInfinity),
+                    Ui.Glyph("people.caps.arrow", Ui.GlyphArrow, 20, Ui.Accent),
+                    Ui.Caps("people.caps.for", "For", 11).Frame(maxWidth: double.PositiveInfinity),
+                ]
+            }.Padding(new EdgeInsets(4, 12, 8, 12)),
+            body);
+    }
+
+    private void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
+
+    public Task LoadAsync() => ExecuteAsync(async provider =>
+    {
+        var workflow = provider.GetRequiredService<DrinkWorkflow>();
+        var loaded = await workflow.LoadAsync(_shotId);
+        var draft = new DrinkDraft();
+        workflow.ApplyLoadedData(draft, loaded);
+        _draft = draft;
+    });
+
+    private Task SaveAsync() => ExecuteAsync(async provider =>
+    {
+        if (_saving) return;
+        _saving = true;
+        try
+        {
+            var editing = _shotId.HasValue;
+            var shot = await provider.GetRequiredService<DrinkWorkflow>().SaveAsync(_draft, _shotId);
+            _logger.LogInformation("Saved shot {ShotId}", shot.Id);
+            _toast = editing ? "Drink updated" : $"{_draft.DrinkType} logged";
+            _toastShown = true;
+            saved();
+            if (!editing)
+            {
+                var workflow = provider.GetRequiredService<DrinkWorkflow>();
+                var draft = new DrinkDraft();
+                workflow.ApplyLoadedData(draft, await workflow.LoadAsync());
+                _draft = draft;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }, showLoading: false);
+
+    private async Task ExecuteAsync(Func<IServiceProvider, Task> operation, bool showLoading = true)
+    {
+        if (showLoading)
+            SetState(() => { _loading = true; _error = ""; });
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            await operation(scope.ServiceProvider);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Drink operation failed");
+            _error = ex.Message;
+        }
+        finally
+        {
+            DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => _loading = false));
+        }
+    }
+}

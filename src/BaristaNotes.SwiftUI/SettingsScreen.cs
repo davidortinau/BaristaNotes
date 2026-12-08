@@ -63,6 +63,7 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
                 Ui.Label("settings.about.tagline", "Track your espresso journey", 13, color: Ui.TextSecondary),
             ]
         }.Padding(new EdgeInsets(14, 16, 18, 16)).Frame(maxWidth: double.PositiveInfinity, minHeight: 96, alignment: Alignment.TopLeading).Background(Ui.Surface));
+        rows.Add(Manage("settings.geocoder", "Map Geocoder", "Change search service endpoint", () => navigate("geocoder")));
 
         return new VStack("settings.page")
         {

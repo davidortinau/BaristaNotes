@@ -20,6 +20,12 @@ internal static class Program
         services.AddSingleton<IPreferencesStore, PreferencesStore>();
         services.AddScoped<IImageProcessingService>(provider => new ImageProcessingService(
             directory, provider.GetRequiredService<ILogger<ImageProcessingService>>()));
+        services.AddHttpClient("origin-geocoder")
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddSingleton(provider => new BaristaNotes.Core.Services.Origins.NominatimOriginGeocoder(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient("origin-geocoder"),
+            provider.GetRequiredService<IPreferencesStore>(),
+            provider.GetRequiredService<ILogger<BaristaNotes.Core.Services.Origins.NominatimOriginGeocoder>>()));
         services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var root = new AppRoot(provider);

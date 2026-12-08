@@ -23,6 +23,7 @@ internal sealed class AppRoot : Component
     private readonly BagDetailScreen _bagDetail;
     private readonly ValueRangeSettingsScreen _ranges;
     private readonly ValueRangeEditorScreen _rangeEditor;
+    private readonly GeocoderScreen _geocoder;
     private string _page = "drink";
     private ThemeMode _theme;
 
@@ -50,6 +51,7 @@ internal sealed class AppRoot : Component
         _ranges = new ValueRangeSettingsScreen(services, () => Navigate("settings"),
             (metric, method) => { _rangeEditor!.Open(metric, method); Navigate("range-editor"); });
         _rangeEditor = new ValueRangeEditorScreen(services, () => { _ranges.Reload(); Navigate("ranges"); });
+        _geocoder = new GeocoderScreen(services, () => Navigate("settings"));
         _equipment = new EquipmentScreen(services, Navigate, id => { _equipmentDetail!.Open(id); Navigate("equipment-detail"); });
         _equipmentDetail = new EquipmentDetailScreen(services, message =>
         {
@@ -83,6 +85,7 @@ internal sealed class AppRoot : Component
             _ranges.Open(metric);
             page = "ranges";
         }
+        if (page == "geocoder") _geocoder.Open();
         if (page == "activity") _activity.Load();
         if (page == "beans") _beans.Load();
         if (page == "settings") _settings.Load();
@@ -118,6 +121,7 @@ internal sealed class AppRoot : Component
         "bag-detail" => new ComponentHost("bag-detail.host", _bagDetail),
         "ranges" => new ComponentHost("ranges.host", _ranges),
         "range-editor" => new ComponentHost("range-editor.host", _rangeEditor),
+        "geocoder" => new ComponentHost("geocoder.host", _geocoder),
         _ => new ComponentHost("drink.host", _drink),
     };
 }

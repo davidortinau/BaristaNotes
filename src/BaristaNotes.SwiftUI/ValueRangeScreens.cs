@@ -65,7 +65,7 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
                 Ui.Page("ranges.page",
                     Ui.HeaderTile("ranges.header", "Value ranges", title, labelSize: 12),
                     Ui.TileScroll("ranges.body", Tiles(), outlineFill: true),
-                    Ui.NavRow("ranges.actions", Ui.ActionTile("ranges.back", "BACK", back)))
+                    Ui.NavRow("ranges.actions", Ui.ActionTile("ranges.back", "BACK", back)), sideOutline: false)
                     .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
@@ -221,7 +221,7 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
                     Ui.TileScroll("range.editor.body", Tiles(_draft), outlineFill: true),
                     Ui.NavRow("range.editor.actions",
                         Ui.ActionTile("range.editor.cancel", "CANCEL", Cancel),
-                        Ui.ActionTile("range.editor.save", "SAVE", Save, inverted: true)))
+                        Ui.ActionTile("range.editor.save", "SAVE", Save, inverted: true)), sideOutline: false)
                     .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };

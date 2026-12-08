@@ -68,7 +68,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
                 Ui.Page("profile.detail.page",
                     Ui.HeaderTile("profile.detail.header", editing ? "Edit profile" : "New profile", title, Ui.HeaderTitleSize(title)),
                     body,
-                    Ui.NavRow("profile.detail.actions", actions))
+                    Ui.NavRow("profile.detail.actions", actions), sideOutline: false)
                 .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };

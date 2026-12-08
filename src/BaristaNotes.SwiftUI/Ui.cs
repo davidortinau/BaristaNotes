@@ -127,7 +127,8 @@ internal static class Ui
         new HStack(key) { Spacing = 1, Children = tiles }.FixedSize(horizontal: false, vertical: true);
 
     // Released list and form pages: header tile, body, and bottom row, separated by 1pt Outline lines.
-    public static Element Page(string key, Element header, Element body, Element bottom) =>
+    // Released list pages pad the root grid by 1 (Outline at the screen edges); released form pages do not: pass sideOutline: false.
+    public static Element Page(string key, Element header, Element body, Element bottom, bool sideOutline = true) =>
         new VStack(key)
         {
             Spacing = 1,
@@ -137,7 +138,7 @@ internal static class Ui
                 body.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Surface),
                 bottom,
             ]
-        }.Padding(EdgeSet.Horizontal, 1).Background(Outline);
+        }.Padding(EdgeSet.Horizontal, sideOutline ? 1 : 0).Background(Outline);
 
     public static Element HeaderTile(string key, string label, string title, double size = 28, double labelSize = 10) =>
         new VStack(key)
@@ -223,7 +224,7 @@ internal static class Ui
                     PlaceholderColorLight = "#7C706780",
                     PlaceholderColorDark = "#C5BFBB80",
                     Changed = changed,
-                }.Font(Font.Custom(SemiBold, size)).ForegroundStyle(TextPrimary).Padding(new EdgeInsets(0, 2, 0, 0)).Frame(minHeight: 44),
+                }.Font(Font.Custom(SemiBold, size)).ForegroundStyle(TextPrimary).Padding(new EdgeInsets(0, 4, 0, 0)).Frame(minHeight: 44),
             ]
         }
         .Padding(16)

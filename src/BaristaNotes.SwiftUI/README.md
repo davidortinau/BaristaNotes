@@ -53,7 +53,7 @@ are used with the existing coffee background and tint palette.
 Status: NativeAOT ready (compile only). The app runs on CoreCLR. Do not install
 the NativeAOT build.
 
-Package `.43` has `ios-arm64`, `ios-arm64-simulator`, and `macos` slices. The
+Package `.44` (core and `Microsoft.SwiftUI.Next.Map`) has `ios-arm64`, `ios-arm64-simulator`, and `macos` slices. The
 unsigned device publish compiles:
 
 ```sh
@@ -64,12 +64,13 @@ dotnet publish src/BaristaNotes.SwiftUI/BaristaNotes.SwiftUI.csproj \
 ```
 
 The output is `bin/Release/net11.0-ios/ios-arm64/BaristaNotes.SwiftUI.app`
-(arm64 native binary, no managed assemblies). The publish emits 601 unique
-IL/AOT warnings: 0 from `Microsoft.SwiftUI.Next`, 0 from app code, and 601 from
-EF Core and its dependencies. By code: IL3050 270, IL2060 93, IL2072 67,
-IL2026 66, IL2075 19, IL2067 18, IL2111 12, IL2076 9, IL2091 6, IL3051 5,
-IL2087 5, IL2090 4, IL2070 4, IL2062 4, IL2081 3, IL2046 3, IL3002 2, IL2092 2,
-IL2074 2, IL2071 2, IL2069 2, IL2055 2, IL2093 1. No warnings are suppressed.
+(arm64 native binary, no managed assemblies). The publish emits 613 unique
+IL/AOT warnings: 0 from `Microsoft.SwiftUI.Next` (core and Map), 0 from app
+code, and 613 from dependencies (EF Core 603, Microsoft.Maui.Essentials.AI 10).
+By code: IL3050 277, IL2060 93, IL2026 71, IL2072 67, IL2075 19, IL2067 18,
+IL2111 12, IL2076 9, IL2091 6, IL2087 5, IL3051 5, IL2062 4, IL2070 4,
+IL2090 4, IL2046 3, IL2081 3, IL2055 2, IL2069 2, IL2071 2, IL2074 2, IL2092 2,
+IL3002 2, IL2093 1 (measured at `2123ad4`). No warnings are suppressed.
 The EF Core warnings are future work.
 
 The Apple SDK `27.2.11039` does not permit `dotnet publish` for simulator RIDs.

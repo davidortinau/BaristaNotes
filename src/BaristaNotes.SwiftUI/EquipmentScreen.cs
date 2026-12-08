@@ -46,7 +46,7 @@ internal sealed class EquipmentScreen(ServiceProvider services, Action<string> n
         if (_items.Count == 0)
             return Ui.EmptyState("equipment.empty", "No equipment", "Add machines, grinders, and accessories");
         return Ui.TileScroll("equipment.list", _items.Select(e =>
-            Ui.ChevronRow($"equipment.row.{e.Id}", e.Type.ToString(), e.Name, () => openDetail(e.Id))))
+            Ui.ChevronRow($"equipment.row.{e.Id}", e.Type.ToString(), e.Name, () => openDetail(e.Id))), outlineFill: true)
             .Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
     }
 

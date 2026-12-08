@@ -158,12 +158,13 @@ internal static class Ui
 
     // Scroll with 1pt Outline lines between Surface tiles. The area below the last tile stays Surface,
     // as the released pages fill it with a Surface spacer row.
-    public static Element TileScroll(string key, IEnumerable<Element> tiles) =>
+    // Released CollectionView lists (Equipment, Profiles) use the divider color below the last row: pass outlineFill.
+    public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false) =>
         new Scroll(key)
         {
             Padding = 0,
-            BackgroundLight = "#FCEFE1",
-            BackgroundDark = "#48362E",
+            BackgroundLight = outlineFill ? "#D7C5B2" : "#FCEFE1",
+            BackgroundDark = outlineFill ? "#5A463B" : "#48362E",
             Children = [new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() }.Padding(EdgeSet.Bottom, 1).Background(Outline)],
         };
 

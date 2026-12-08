@@ -16,6 +16,8 @@ internal sealed class AppRoot : Component
     private readonly BeansScreen _beans;
     private readonly EquipmentScreen _equipment;
     private readonly EquipmentDetailScreen _equipmentDetail;
+    private readonly ProfilesScreen _profiles;
+    private readonly ProfileDetailScreen _profileDetail;
     private string _page = "drink";
     private ThemeMode _theme;
 
@@ -31,6 +33,12 @@ internal sealed class AppRoot : Component
         {
             Navigate("equipment");
             if (message is not null) _equipment.ShowToast(message);
+        });
+        _profiles = new ProfilesScreen(services, Navigate, id => { _profileDetail!.Open(id); Navigate("profile-detail"); });
+        _profileDetail = new ProfileDetailScreen(services, message =>
+        {
+            Navigate("profiles");
+            if (message is not null) _profiles.ShowToast(message);
         });
     }
 
@@ -51,6 +59,7 @@ internal sealed class AppRoot : Component
         if (page == "beans") _beans.Load();
         if (page == "settings") _settings.Load();
         if (page == "equipment") _equipment.Load();
+        if (page == "profiles") _profiles.Load();
         SetState(() => _page = page);
     }
 
@@ -74,6 +83,8 @@ internal sealed class AppRoot : Component
         "settings" => new ComponentHost("settings.host", _settings),
         "equipment" => new ComponentHost("equipment.host", _equipment),
         "equipment-detail" => new ComponentHost("equipment-detail.host", _equipmentDetail),
+        "profiles" => new ComponentHost("profiles.host", _profiles),
+        "profile-detail" => new ComponentHost("profile-detail.host", _profileDetail),
         "beans" => new VStack("beans.page")
         {
             Spacing = 0,

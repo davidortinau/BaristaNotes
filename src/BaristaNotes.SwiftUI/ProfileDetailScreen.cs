@@ -1,0 +1,228 @@
+using BaristaNotes.Core.Services;
+using BaristaNotes.Core.Services.Workflows;
+using CoreFoundation;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.SwiftUI.Next;
+using Microsoft.SwiftUI.Next.Elements;
+
+namespace BaristaNotes.SwiftUI;
+
+// Add or edit one profile. Port of Pages/ProfileFormPage.cs.
+internal sealed class ProfileDetailScreen(ServiceProvider services, Action<string?> close) : Component
+{
+    private const int ContextLimit = 2000;
+    private readonly ILogger<ProfileDetailScreen> _logger = services.GetRequiredService<ILogger<ProfileDetailScreen>>();
+    private ProfileDraft _draft = new();
+    private bool _loading;
+    private bool _saving;
+    private bool _confirmDelete;
+    private string? _error;
+    private int _generation;
+
+    public void Open(int? id)
+    {
+        _generation++;
+        _draft = new ProfileDraft { ProfileId = id };
+        _error = null;
+        _saving = false;
+        _confirmDelete = false;
+        _loading = id is > 0;
+        if (_loading)
+            _ = LoadAsync(id!.Value, _generation);
+    }
+
+    protected override Element Body()
+    {
+        var editing = _draft.IsEditing;
+        var title = editing ? (string.IsNullOrEmpty(_draft.Name) ? "Loading…" : _draft.Name) : "Add profile";
+        Element body = _loading
+            ? new Progress("profile.detail.loading")
+            : Ui.TileScroll("profile.detail.body", Fields());
+        Element[] actions = editing
+            ?
+            [
+                Ui.ActionTile("profile.detail.cancel", "CANCEL", () => close(null)),
+                Ui.ActionTile("profile.detail.delete", "DELETE", () => SetState(() => _confirmDelete = true), danger: true),
+                Ui.ActionTile("profile.detail.save", _saving ? "SAVING…" : "SAVE", Save, inverted: true),
+            ]
+            :
+            [
+                Ui.ActionTile("profile.detail.cancel", "CANCEL", () => close(null)),
+                Ui.ActionTile("profile.detail.save", _saving ? "SAVING…" : "ADD", Save, inverted: true),
+            ];
+        return new Alert("profile.detail.delete.confirm")
+        {
+            Title = "Delete Profile?",
+            Message = $"Are you sure you want to delete '{_draft.Name}'? This action cannot be undone.",
+            IsPresented = _confirmDelete,
+            Actions =
+            [
+                new DialogAction { Identifier = "delete", Title = "Delete", Role = "destructive" },
+                new DialogAction { Identifier = "cancel", Title = "Cancel", Role = "cancel" },
+            ],
+            Selected = id => { SetState(() => _confirmDelete = false); if (id == "delete") _ = DeleteAsync(); },
+            Dismissed = _ => SetState(() => _confirmDelete = false),
+            Children =
+            [
+                Ui.Page("profile.detail.page",
+                    Ui.HeaderTile("profile.detail.header", editing ? "Edit profile" : "New profile", title, Ui.HeaderTitleSize(title)),
+                    body,
+                    Ui.NavRow("profile.detail.actions", actions)),
+            ],
+        };
+    }
+
+    private IEnumerable<Element> Fields()
+    {
+        yield return Ui.FieldTile("profile.detail.name", "Name", _draft.Name, "Profile name", text => SetState(() => _draft.Name = text));
+        yield return PhotoTile();
+        yield return ContextTile();
+        if (_error is not null)
+            yield return Ui.ErrorTile("profile.detail.error", _error);
+    }
+
+    // Released PhotoTile: a hint before the first save, the image picker after it.
+    // The picker is not moved: Next has no image view for a sandbox file and no photo picker (runtime gap).
+    private Element PhotoTile() =>
+        new VStack("profile.detail.photo")
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 10,
+            Children =
+            [
+                Ui.Caps("profile.detail.photo.label", "Photo"),
+                _draft.IsEditing
+                    ? new HStack("profile.detail.photo.row")
+                    {
+                        Children =
+                        [
+                            ProfilesScreen.Avatar("profile.detail.photo.avatar", 100),
+                            Ui.Label("profile.detail.photo.gap", "Photo picking is not available in this build", 14, color: Ui.TextSecondary),
+                        ]
+                    }
+                    : Ui.Label("profile.detail.photo.hint", "Save the profile first to add a photo", 14, color: Ui.TextSecondary),
+            ]
+        }
+        .Padding(new EdgeInsets(14, 16, 14, 16))
+        .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)
+        .Background(Ui.Surface);
+
+    private Element ContextTile()
+    {
+        var count = (_draft.Context ?? "").Length;
+        return new VStack("profile.detail.context")
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 8,
+            Children =
+            [
+                Ui.Caps("profile.detail.context.label", "About this person"),
+                Ui.Label("profile.detail.context.help", "Preferences, history, notes the assistant can read and learn from.", 12, color: Ui.TextSecondary),
+                new TextEditor("profile.detail.context.input")
+                {
+                    Value = _draft.Context ?? "",
+                    Placeholder = "e.g. Likes single-origin pour overs in the morning. Sensitive to bitter notes.",
+                    PlaceholderColorLight = "#7C706780",
+                    PlaceholderColorDark = "#C5BFBB80",
+                    MinHeight = 140,
+                    HidesBackground = true,
+                    Changed = text => SetState(() => _draft.Context = text),
+                }.Font(Font.Custom(Ui.Regular, 15)).ForegroundStyle(Ui.TextPrimary).Frame(height: 140),
+                Ui.Label("profile.detail.context.count", $"{count}/{ContextLimit}", 11, color: count > ContextLimit ? Ui.Error : Ui.TextSecondary)
+                    .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Trailing),
+            ]
+        }
+        .Padding(new EdgeInsets(14, 16, 14, 16))
+        .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)
+        .Background(Ui.Surface);
+    }
+
+    private void Save()
+    {
+        if (_saving)
+            return;
+        if (_draft.ValidationError is { } error)
+        {
+            SetState(() => _error = error);
+            return;
+        }
+        SetState(() => { _saving = true; _error = null; });
+        _ = SaveAsync(_generation);
+    }
+
+    private async Task SaveAsync(int generation)
+    {
+        var message = $"Profile '{_draft.Name}' saved";
+        string? error = null;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ProfileWorkflow>().SaveDetailsAsync(_draft);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save profile");
+            error = $"Failed to save: {ex.Message}";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (generation != _generation)
+                return;
+            if (error is null)
+                close(message);
+            else
+                SetState(() => { _saving = false; _error = error; });
+        });
+    }
+
+    private async Task DeleteAsync()
+    {
+        var id = _draft.ProfileId!.Value;
+        var name = _draft.Name;
+        string? error = null;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ProfileWorkflow>().DeleteAsync(id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to delete profile {ProfileId}", id);
+            error = $"Failed to delete: {ex.Message}";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (error is null)
+                close($"Profile '{name}' deleted");
+            else
+                SetState(() => _error = error);
+        });
+    }
+
+    private async Task LoadAsync(int id, int generation)
+    {
+        string? error = null;
+        var draft = new ProfileDraft { ProfileId = id };
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            var profile = await scope.ServiceProvider.GetRequiredService<IUserProfileService>().GetProfileByIdAsync(id);
+            if (profile is null)
+                error = "Profile not found";
+            else
+                draft.ApplyLoadedData(profile);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load profile {ProfileId}", id);
+            error = $"Failed to load profile: {ex.Message}";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (generation != _generation)
+                return;
+            SetState(() => { _draft = draft; _error = error; _loading = false; });
+        });
+    }
+}

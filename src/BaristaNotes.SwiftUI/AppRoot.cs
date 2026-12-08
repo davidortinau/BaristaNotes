@@ -30,6 +30,9 @@ internal sealed class AppRoot : Component
     private readonly AgentRoastersScreen _agentRoasters;
     private readonly MemoryScreen _memory;
     private readonly CheckInScreen _checkIn;
+    private readonly AgentScreen _agent;
+    private string _memoryReturn = "settings";
+    private string _agentReturn = "settings";
     private string _checkInReturn = "settings";
     private readonly DatabaseInitializationService _database;
     private readonly ILogger<AppRoot> _logger;
@@ -67,7 +70,8 @@ internal sealed class AppRoot : Component
         _geocoder = new GeocoderScreen(services, () => Navigate("settings"));
         _agentBudget = new AgentBudgetScreen(_settings, () => Navigate("settings"));
         _agentRoasters = new AgentRoastersScreen(services, Navigate, () => Navigate("settings"));
-        _memory = new MemoryScreen(services, Navigate, () => Navigate("settings"));
+        _memory = new MemoryScreen(services, Navigate, () => Navigate(_memoryReturn));
+        _agent = new AgentScreen(services, Navigate, () => Navigate(_agentReturn), _ => { });
         _checkIn = new CheckInScreen(services, Navigate, message =>
         {
             Navigate(_checkInReturn);
@@ -146,7 +150,17 @@ internal sealed class AppRoot : Component
         if (page == "geocoder") _geocoder.Open();
         if (page == "agent-budget") _agentBudget.Open();
         if (page == "agent-roasters") _agentRoasters.Open();
-        if (page == "memory") _memory.Open();
+        if (page == "memory")
+        {
+            if (_page is "agent" or "settings") _memoryReturn = _page;
+            _memory.Open();
+        }
+        if (_page == "agent" && page != "agent") _agent.Close();
+        if (page == "agent" && _page != "agent")
+        {
+            if (_page is "activity" or "settings") _agentReturn = _page;
+            _agent.Open();
+        }
         if (page == "checkin")
         {
             _checkInReturn = _page == "activity" ? "activity" : "settings";
@@ -216,6 +230,7 @@ internal sealed class AppRoot : Component
         "agent-budget" => new ComponentHost("agent-budget.host", _agentBudget),
         "agent-roasters" => new ComponentHost("agent-roasters.host", _agentRoasters),
         "memory" => new ComponentHost("memory.host", _memory),
+        "agent" => new ComponentHost("agent.host", _agent),
         "checkin" => new ComponentHost("checkin.host", _checkIn),
         _ => new ComponentHost("drink.host", _drink),
     };

@@ -10,7 +10,7 @@ using Microsoft.SwiftUI.Next.Elements;
 namespace BaristaNotes.SwiftUI;
 
 // Activity feed. Port of Pages/ActivityFeedPage.cs: header tile, shot rows, empty and error states,
-// and the bottom bar. The agent card and the filter popup are not moved (see the screen inventory).
+// the filter sheet, and the bottom bar. The agent card is not moved (see the screen inventory).
 internal sealed class ActivityScreen(ServiceProvider services, Action<string> navigate, Action<int> openShot) : Component
 {
     private const int PageSize = 50;
@@ -19,8 +19,23 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
     private int _total;
     private bool _loading = true;
     private string _error = "";
+    private ShotFilterCriteria _filters = new();
+    private ShotFilterCriteria? _working;
+    private IReadOnlyList<BeanFilterOptionDto> _filterBeans = [];
+    private IReadOnlyList<UserProfileDto> _filterPeople = [];
+    private int _filteredTotal;
 
-    protected override Element Body() => new VStack("activity.page")
+    protected override Element Body() => new Sheet("activity.filter")
+    {
+        Destination = _working is null
+            ? null
+            : ShotFilterSheet.Body(_working, _filterBeans, _filterPeople, change => SetState(change),
+                () => ApplyFilters(_working), () => ApplyFilters(new ShotFilterCriteria()), () => SetState(() => _working = null)),
+        Dismissed = _ => SetState(() => _working = null),
+        Children = [Page()],
+    };
+
+    private Element Page() => new VStack("activity.page")
     {
         Spacing = 1,
         Children =
@@ -30,7 +45,8 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
             Ui.NavRow("activity.nav",
                 Ui.NavTile("activity.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
                 Ui.NavTile("activity.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
-                Ui.NavTile("activity.nav.filter", Ui.GlyphFilter, "Filter", () => { }),
+                Ui.NavTile("activity.nav.filter", Ui.GlyphFilter, _filters.HasFilters ? "Filter, active" : "Filter", OpenFilter,
+                    glyphColor: _filters.HasFilters ? Ui.Accent : null),
                 Ui.NavTile("activity.nav.voice", Ui.GlyphMic, "Voice", () => { })),
         ]
     }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline);
@@ -43,7 +59,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         [
             Ui.Caps("activity.header.label", "Activity"),
             new Spacer("activity.header.spacer"),
-            Ui.Label("activity.header.count", _total == 1 ? "1 shot" : $"{_total} shots", 28, bold: true),
+            Ui.Label("activity.header.count", CountText(), 28, bold: true),
         ]
     }
     .Padding(new EdgeInsets(14, 16, 14, 16))
@@ -74,12 +90,24 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         if (_shots.Count == 0)
             return new VStack("activity.empty")
             {
-                Spacing = 8,
-                Children =
-                [
-                    Ui.Caps("activity.empty.label", "No shots yet", 12, 3),
-                    Ui.Label("activity.empty.text", "Log a drink to see it here.", 18),
-                ]
+                Spacing = 12,
+                Children = _filters.HasFilters
+                    ?
+                    [
+                        Ui.Caps("activity.empty.label", "No matches", 12, 3),
+                        Ui.Label("activity.empty.text", "Adjust or clear filters to see results.", 18),
+                        new Button("activity.empty.clear")
+                        {
+                            Action = () => ApplyFilters(new ShotFilterCriteria()),
+                            Children = [Ui.Label("activity.empty.clear.text", "Clear Filters", 16, color: Ui.TextPrimary)
+                                .Padding(new EdgeInsets(10, 24, 10, 24)).Background(Ui.Accent, Shape.RoundedRectangle(8))]
+                        }.ButtonStyle(PrimitiveButtonStyle.Plain).Padding(EdgeSet.Top, 8),
+                    ]
+                    :
+                    [
+                        Ui.Caps("activity.empty.label", "No shots yet", 12, 3),
+                        Ui.Label("activity.empty.text", "Log a drink to see it here.", 18),
+                    ]
             }.Padding(24);
         return new Scroll("activity.list")
         {
@@ -140,6 +168,45 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
     }
 
+    private string CountText() => _filters.HasFilters
+        ? $"{_filteredTotal} of {_total} shots"
+        : _total == 1 ? "1 shot" : $"{_total} shots";
+
+    // Released OpenFilterPopup(): load the options, then edit a copy of the active filters.
+    private void OpenFilter() => _ = OpenFilterAsync();
+
+    private async Task OpenFilterAsync()
+    {
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            var shots = scope.ServiceProvider.GetRequiredService<IShotService>();
+            var beans = await shots.GetBeansWithShotsAsync();
+            var people = await shots.GetPeopleWithShotsAsync();
+            DispatchQueue.MainQueue.DispatchAsync(() => SetState(() =>
+            {
+                _filterBeans = beans;
+                _filterPeople = people;
+                _working = _filters.Clone();
+            }));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load shot filter options");
+        }
+    }
+
+    private void ApplyFilters(ShotFilterCriteria filters)
+    {
+        SetState(() =>
+        {
+            _filters = filters.Clone();
+            _working = null;
+            _shots = [];
+        });
+        Load();
+    }
+
     public void Load() => _ = LoadAsync();
 
     public async Task LoadAsync()
@@ -147,13 +214,26 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => { _loading = true; _error = ""; }));
         IReadOnlyList<ShotRecordDto> shots = _shots;
         var total = _total;
+        var filteredTotal = _filteredTotal;
+        var filters = _filters;
         var error = "";
         try
         {
             await using var scope = services.CreateAsyncScope();
-            var page = await scope.ServiceProvider.GetRequiredService<IShotService>().GetShotHistoryAsync(0, PageSize);
-            shots = page.Items;
-            total = page.TotalCount;
+            var service = scope.ServiceProvider.GetRequiredService<IShotService>();
+            if (filters.HasFilters)
+            {
+                var page = await service.GetFilteredShotHistoryAsync(filters.ToDto(), 0, PageSize);
+                shots = page.Items;
+                filteredTotal = page.TotalCount;
+                total = (await service.GetShotHistoryAsync(0, 1)).TotalCount;
+            }
+            else
+            {
+                var page = await service.GetShotHistoryAsync(0, PageSize);
+                shots = page.Items;
+                total = page.TotalCount;
+            }
         }
         catch (Exception ex)
         {
@@ -164,6 +244,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         {
             _shots = shots;
             _total = total;
+            _filteredTotal = filteredTotal;
             _error = error;
             _loading = false;
         }));

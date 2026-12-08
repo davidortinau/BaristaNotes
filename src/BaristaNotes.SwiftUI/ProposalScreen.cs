@@ -191,27 +191,21 @@ internal sealed class ProposalScreen(ServiceProvider services, Action<string> na
     protected override Element Body()
     {
         var roaster = _proposal?.RoasterName ?? "this roaster";
-        return new Alert("proposal.never.confirm")
-        {
-            Title = $"Never {roaster}?",
-            Message = $"The agent will not suggest coffee from {roaster} again. You can remove this from Memory.",
-            IsPresented = _confirmNever,
-            Actions =
-            [
-                new DialogAction { Identifier = "ok", Title = "Never", Role = "destructive" },
-                new DialogAction { Identifier = "cancel", Title = "Cancel", Role = "cancel" },
-            ],
-            Selected = id =>
-            {
-                SetState(() => _confirmNever = false);
-                if (id == "ok")
+        // Released AgentTiles.ConfirmAsync (Components/AgentTiles.cs:385-400): a UXDivers SimpleActionPopup,
+        // called from ProposalPage.cs:222-229.
+        var confirm = _confirmNever
+            ? AppPopup.Confirm("proposal.never.confirm", $"Never {roaster}?",
+                $"The agent will not suggest coffee from {roaster} again. You can remove this from Memory.", "Never",
+                onAction: () =>
+                {
+                    SetState(() => _confirmNever = false);
                     _ = RunAsync(Never, () => _agentApi.NeverThisRoasterAsync(_proposalId),
                         p => $"The agent will not suggest {p.RoasterName} again.", "Could not save that. Try again.", stopWatch: true);
-            },
-            Dismissed = _ => SetState(() => _confirmNever = false),
-            Children = [_toast.Wrap("proposal.toast", SetState,
-                AgentUi.PageFrame("proposal.page", Header(), Content(), Footer(), navigate, back))],
-        };
+                },
+                onCancel: () => SetState(() => _confirmNever = false))
+            : null;
+        return _toast.Wrap("proposal.toast", SetState, AppPopup.Over("proposal.popup",
+            AgentUi.PageFrame("proposal.page", Header(), Content(), Footer(), navigate, back), confirm));
     }
 
     private Element Header() => _proposal is not { } proposal

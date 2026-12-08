@@ -141,31 +141,57 @@ internal sealed class PhotoLayer : Component, IPhotoWorkflowHost
             Children = [layer],
         };
         var intent = _intent;
-        // Released PhotoIntentPopup (Integrations/Popups/PhotoIntentPopup.cs:30-50): Coffee, Profile, Room, Retake.
-        return new ConfirmationDialog("photo.intent")
+        return AppPopup.Over("photo.intent", withAlert, intent is null ? null : IntentPopup(intent));
+    }
+
+    // Released PhotoIntentPopup (Integrations/Popups/PhotoIntentPopup.cs:11-111): an ActionModalPopup titled
+    // "Use This Photo" with a close button that returns Cancel, an intro line, and four choice cards.
+    private static Element IntentPopup(TaskCompletionSource<PhotoIntentChoice> intent)
+    {
+        Element intro = Ui.Label("photo.intent.intro", "I could not determine the next step. What do you want to create?", 14,
+                color: Color.FromHex("#C5BFBB"))
+            .FixedSize(horizontal: false, vertical: true)
+            .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+            .Padding(new EdgeInsets(0, 0, 8, 0));
+        Element choices = new VStack("photo.intent.choices")
         {
-            Title = "Choose next step",
-            Message = "I could not determine the next step. What do you want to create?",
-            IsPresented = intent is not null,
-            Actions =
+            Spacing = 8,
+            Children =
             [
-                new DialogAction { Identifier = "coffee", Title = "Add coffee" },
-                new DialogAction { Identifier = "profile", Title = "Create profile" },
-                new DialogAction { Identifier = "room", Title = "Count people" },
-                new DialogAction { Identifier = "retake", Title = "Take another photo" },
-                new DialogAction { Identifier = "cancel", Title = "Cancel", Role = "cancel" },
+                intro,
+                Choice("photo.intent.coffee", "Add coffee", "Fill a new bean and bag card from the image", () => intent.TrySetResult(PhotoIntentChoice.Coffee)),
+                Choice("photo.intent.profile", "Create profile", "Use the image as a new profile photo", () => intent.TrySetResult(PhotoIntentChoice.Profile)),
+                Choice("photo.intent.room", "Count people", "Calculate coffee needs for a room or group", () => intent.TrySetResult(PhotoIntentChoice.Room)),
+                Choice("photo.intent.retake", "Take another photo", "Open the camera again", () => intent.TrySetResult(PhotoIntentChoice.Retake)),
             ],
-            Selected = id => intent?.TrySetResult(id switch
-            {
-                "coffee" => PhotoIntentChoice.Coffee,
-                "profile" => PhotoIntentChoice.Profile,
-                "room" => PhotoIntentChoice.Room,
-                "retake" => PhotoIntentChoice.Retake,
-                _ => PhotoIntentChoice.Cancel,
-            }),
-            Dismissed = _ => intent?.TrySetResult(PhotoIntentChoice.Cancel),
-            Children = [withAlert],
         };
+        // Released body: VerticalStackLayout Spacing 8, Padding (16,8) (PhotoIntentPopup.cs:24-28).
+        choices = choices.Padding(new EdgeInsets(8, 16, 8, 16));
+        return AppPopup.Card("photo.intent.popup", "Use This Photo", () => intent.TrySetResult(PhotoIntentChoice.Cancel), 16, choices);
+    }
+
+    // Released CreateChoice: Border Dark.SurfaceVariant, corner radius 16, MinHeight 64, Padding (16,8); title
+    // ManropeSemibold 16 Dark.TextPrimary, description Manrope 12 Dark.TextSecondary (PhotoIntentPopup.cs:60-111).
+    private static Element Choice(string key, string title, string description, Action action)
+    {
+        Element text = new VStack(key + ".text")
+        {
+            Spacing = 4,
+            Alignment = HorizontalAlignment.Leading,
+            Children =
+            [
+                Ui.Label(key + ".title", title, 16, bold: true, color: Color.FromHex("#F8F6F4")),
+                Ui.Label(key + ".description", description, 12, color: Color.FromHex("#C5BFBB")).FixedSize(horizontal: false, vertical: true),
+            ],
+        };
+        Element card = text.Padding(new EdgeInsets(8, 16, 8, 16))
+            .Frame(maxWidth: double.PositiveInfinity, minHeight: 64, alignment: Alignment.Leading)
+            .Background(Color.FromHex("#7D5A45"), Shape.RoundedRectangle(16))
+            .ContentShape(Shape.Rectangle);
+        Element button = new Button(key) { Action = action, Children = [card] };
+        return button.ButtonStyle(PrimitiveButtonStyle.Plain)
+            .AccessibilityLabel($"{title}. {description}")
+            .AccessibilityIdentifier(key);
     }
 
     private static Element ProcessingOverlay() =>

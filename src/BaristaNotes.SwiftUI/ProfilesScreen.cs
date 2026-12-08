@@ -26,7 +26,7 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
         IsPresented = _toast.Shown,
         Symbol = _toast.Symbol,
         Duration = _toast.Duration,
-        Dismissed = _ => SetState(_toast.Hide),
+        Dismissed = _toast.DismissFor(SetState),
         Children =
         [
             Ui.Page("profiles.page",

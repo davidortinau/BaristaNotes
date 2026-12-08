@@ -25,7 +25,7 @@ internal sealed class EquipmentScreen(ServiceProvider services, Action<string> n
         IsPresented = _toast.Shown,
         Symbol = _toast.Symbol,
         Duration = _toast.Duration,
-        Dismissed = _ => SetState(_toast.Hide),
+        Dismissed = _toast.DismissFor(SetState),
         Children =
         [
             Ui.Page("equipment.page",

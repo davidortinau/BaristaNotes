@@ -88,7 +88,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             Symbol = _toast.Symbol,
             Duration = _toast.Duration,
             Edge = "top",
-            Dismissed = _ => SetState(_toast.Hide),
+            Dismissed = _toast.DismissFor(SetState),
             Children = [advice],
         };
     }

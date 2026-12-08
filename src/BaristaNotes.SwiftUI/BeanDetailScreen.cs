@@ -78,7 +78,7 @@ internal sealed class BeanDetailScreen(
             IsPresented = _toast.Shown,
             Symbol = _toast.Symbol,
             Duration = _toast.Duration,
-            Dismissed = _ => SetState(_toast.Hide),
+            Dismissed = _toast.DismissFor(SetState),
             Children = [Page(editing, title, body, actions)],
         })
         .ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);

@@ -30,6 +30,17 @@ internal sealed class ToastState
 
     public void Hide() => Shown = false;
 
+    // Closes only the toast that is shown now, so a late timer of an earlier toast does not close a newer one.
+    public Action<string> DismissFor(Action<Action> setState)
+    {
+        var id = Id;
+        return _ => setState(() =>
+        {
+            if (Id == id)
+                Shown = false;
+        });
+    }
+
     public Element Wrap(string key, Action<Action> setState, Element child, string edge = "top") => new AppToast(key)
     {
         ToastId = Id,
@@ -38,7 +49,7 @@ internal sealed class ToastState
         Duration = Duration,
         IsPresented = Shown,
         Edge = edge,
-        Dismissed = _ => setState(Hide),
+        Dismissed = DismissFor(setState),
         Children = [child],
     };
 }
@@ -50,8 +61,11 @@ internal sealed class ToastState
 /// </summary>
 internal sealed class AppToast(string key)
 {
-    // The toast id each key has a timer for, so a render does not start a second timer.
-    private static readonly Dictionary<string, long> Timers = [];
+    // The toast ids that have a timer, so a render does not start a second timer. Toast ids are unique in
+    // the app, so two live screens with the same key do not share a timer.
+    // Next .43 has no onDisappear or task modifier, so the timer is not cancelled when the screen goes away.
+    // The late callback then closes a toast that is not on screen, which has no visible effect.
+    private static readonly HashSet<long> Timers = [];
     // A dark capsule in light mode and a light capsule in dark mode, the same colors the Next head showed before.
     private static readonly Color Fill = Color.Dynamic(Color.FromHex("#323232"), Color.FromHex("#E6E6E6"));
     private static readonly Color Ink = Color.Dynamic(Color.FromHex("#FFFFFF"), Color.FromHex("#000000"));
@@ -91,18 +105,14 @@ internal sealed class AppToast(string key)
 
     private void Schedule()
     {
-        if (Duration <= 0 || (Timers.TryGetValue(Key, out var scheduled) && scheduled == ToastId))
+        if (Duration <= 0 || !Timers.Add(ToastId))
             return;
-        Timers[Key] = ToastId;
         var id = ToastId;
-        var key = Key;
         var dismissed = Dismissed;
         DispatchQueue.MainQueue.DispatchAfter(new DispatchTime(DispatchTime.Now, TimeSpan.FromSeconds(Duration)), () =>
         {
-            if (!Timers.TryGetValue(key, out var current) || current != id)
-                return;
-            Timers.Remove(key);
-            dismissed?.Invoke("timeout");
+            if (Timers.Remove(id))
+                dismissed?.Invoke("timeout");
         });
     }
 
@@ -113,7 +123,6 @@ internal sealed class AppToast(string key)
             parts.Add(new Symbol(Key + ".symbol") { Name = Symbol });
         parts.Add(new Text(Key + ".message") { Value = Message }.MultilineTextAlignment(TextAlignment.Leading));
         var dismissed = Dismissed;
-        var key = Key;
         var id = ToastId;
         Element content = new HStack(Key + ".banner") { Spacing = 8, Children = [.. parts] };
         content = content.ForegroundStyle(Ink)
@@ -123,8 +132,7 @@ internal sealed class AppToast(string key)
         {
             Action = () =>
             {
-                if (Timers.TryGetValue(key, out var current) && current == id)
-                    Timers.Remove(key);
+                Timers.Remove(id);
                 dismissed?.Invoke("tap");
             },
             Children = [content],

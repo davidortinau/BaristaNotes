@@ -29,7 +29,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         IsPresented = _toast.Shown,
         Symbol = _toast.Symbol,
         Duration = _toast.Duration,
-        Dismissed = _ => SetState(_toast.Hide),
+        Dismissed = _toast.DismissFor(SetState),
         Children =
         [
             // Released iOS Beans page: one scroller (hero map, header, rows) over the bottom row.

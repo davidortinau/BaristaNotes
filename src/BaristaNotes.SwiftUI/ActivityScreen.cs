@@ -59,7 +59,6 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
         Children =
         [
             Ui.Caps("activity.header.label", "Activity"),
-            new Spacer("activity.header.spacer"),
             Ui.Label("activity.header.count", CountText(), 28, bold: true),
         ]
     }

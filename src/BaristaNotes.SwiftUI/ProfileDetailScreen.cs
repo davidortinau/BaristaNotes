@@ -147,7 +147,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
                     .Frame(minHeight: 44)
                     .Background(Ui.Accent, Shape.RoundedRectangle(8))
             ]
-        }.ButtonStyle(PrimitiveButtonStyle.Plain).Disabled(_photoBusy);
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
 
     private void ChangePhoto()
     {

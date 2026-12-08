@@ -1,16 +1,20 @@
 # BaristaNotes SwiftUI Next fit spike
 
 This is a separate native iOS head, not a MAUI port. It uses
-`Microsoft.SwiftUI.Next` `0.2.0-next.20261208.43` and references
+`Microsoft.SwiftUI.Next` and `Microsoft.SwiftUI.Next.Map` `0.2.0-next.20261208.44`
+(MapKit views are in the separate Map package) and references
 `BaristaNotes.Core` without changes.
 
 ## Run
 
 The project-level `NuGet.Config` points to `lib/swiftui-next` at the repository
-root. `.gitignore` excludes `*.nupkg`, so copy
-`Microsoft.SwiftUI.Next.0.2.0-next.20261208.43.nupkg` (SHA-256
-`869bfad1d39f87b448373684b72484049385d3b799618b58efdfbac93a3be363`) into that
-folder before restore, or change only this project's feed path.
+root. `.gitignore` excludes `*.nupkg`, so copy these packages into that folder
+before restore, or change only this project's feed path:
+
+- `Microsoft.SwiftUI.Next.0.2.0-next.20261208.44.nupkg` (SHA-256
+  `9725969ce999e5fe2a406d3fec92a169fccaf027159ab53963d89d29c7117377`)
+- `Microsoft.SwiftUI.Next.Map.0.2.0-next.20261208.44.nupkg` (SHA-256
+  `57bc0688feb0debc173333f00fe809a00a4c586bed9b47f69a4a9fa8ae568017`)
 
 ```sh
 dotnet build src/BaristaNotes.SwiftUI/BaristaNotes.SwiftUI.csproj \

@@ -98,17 +98,14 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         : !string.IsNullOrWhiteSpace(bean.Origin) ? bean.Origin
         : "BEAN";
 
-    private void SelectPlace(string place) => SetState(() =>
-    {
-        _place = place;
-        _mapPosition = "automatic";
-    });
+    // As in the released map, a filter does not move the camera. A single-pin .automatic fit zooms to the
+    // MapKit minimum distance (51 m measured) and shows no land.
+    private void SelectPlace(string place) => SetState(() => _place = place);
 
     private Element MapTile()
     {
-        var selected = _origins!.Places.FirstOrDefault(place => place.Id == _place);
-        // "automatic" fits the shown pins, so a filter refits the camera to its one origin pin.
-        var places = selected is null ? _origins.Places : [selected];
+        // As in the released map, a filter keeps every pin and marks the selected one.
+        var places = _origins!.Places;
         return new Map("beans.map")
         {
             Pins = places.Select(place => new MapPin

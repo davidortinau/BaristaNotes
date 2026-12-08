@@ -166,7 +166,8 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                 Latitude = cluster.Locations.Average(location => location.Latitude),
                 Longitude = MapProjection.MeanLongitude(cluster.Locations.Select(location => location.Longitude))
             }).ToArray(),
-            SelectedId = _selection?.Key ?? "",
+            // The released pin style ignores the selection (BeanMapView.UpdateOriginFeatures), so no pin is marked.
+            SelectedId = "",
             Position = _mapPosition,
             PositionChanged = position => _mapPosition = position,
             CameraChanged = CameraChanged,
@@ -181,19 +182,14 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         };
     }
 
-    // Released filter bar: the selected country and an "All beans" button that clears the filter.
+    // Released filter bar (BeanPageChrome): the selected country and an "All beans" button on the row surface.
     private Element FilterTile(string label) =>
         new HStack("beans.filter")
         {
             Spacing = 12,
             Children =
             [
-                new VStack("beans.filter.text")
-                {
-                    Alignment = HorizontalAlignment.Leading,
-                    Spacing = 2,
-                    Children = [Ui.Caps("beans.filter.label", "Origin"), Ui.Label("beans.filter.country", label, 12)]
-                },
+                Ui.Label("beans.filter.country", label, 12),
                 new Spacer("beans.filter.spacer"),
                 new Button("beans.filter.clear")
                 {
@@ -201,14 +197,14 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                     Action = () => SetState(() => _selection = null),
                     Children =
                     [
-                        Ui.Label("beans.filter.clear.text", "All beans", 14, color: Ui.Surface)
+                        Ui.Label("beans.filter.clear.text", "All beans", 14)
                             .Padding(new EdgeInsets(10, 14, 10, 14))
-                            .Frame(minHeight: 44)
-                            .Background(Ui.TextPrimary, Shape.RoundedRectangle(8))
+                            .Frame(minWidth: 44, minHeight: 44)
+                            .Background(Ui.Surface, Shape.RoundedRectangle(8))
                     ]
                 }.ButtonStyle(PrimitiveButtonStyle.Plain),
             ]
-        }.Padding(new EdgeInsets(4, 16, 4, 16)).Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface);
+        }.Padding(new EdgeInsets(4, 12, 4, 12)).Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface);
 
     public void Load() => _ = LoadAsync();
 

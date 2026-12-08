@@ -198,6 +198,7 @@ internal static class AgentUi
         new HStack(key) { Spacing = 1, Children = tiles }.FixedSize(horizontal: false, vertical: true).Background(Ui.Outline);
 
     // Released MessageBody(): centered micro label, 18pt message, optional Accent button.
+    // The button copies released ButtonStyles.Default (ApplicationTheme.cs:43-52): Manrope 14, padding 14,10, min height 44.
     public static Element MessageBody(string key, string micro, string message, string? buttonText = null, Action? onButton = null)
     {
         var children = new List<Element>
@@ -209,8 +210,8 @@ internal static class AgentUi
             children.Add(new Button($"{key}.button")
             {
                 Action = onButton,
-                Children = [Ui.Label($"{key}.button.text", buttonText, 16, color: Ui.Surface)
-                    .Padding(new EdgeInsets(10, 20, 10, 20)).Background(Ui.Accent, Shape.RoundedRectangle(8))]
+                Children = [Ui.Label($"{key}.button.text", buttonText, 14, color: Ui.Surface)
+                    .Padding(new EdgeInsets(10, 14, 10, 14)).Frame(minHeight: 44).Background(Ui.Accent, Shape.RoundedRectangle(8))]
             }.ButtonStyle(PrimitiveButtonStyle.Plain).Padding(EdgeSet.Top, 8));
         return new VStack(key) { Spacing = 12, Children = children.ToArray() }
             .Padding(24)

@@ -35,6 +35,8 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     private string? _startingStep;
     private bool _stopping;
     private HashSet<long> _removingCarts = [];
+    // Changes on each fresh open. Late Stop or cart-removal results from an earlier open are ignored.
+    private int _openGeneration;
 
     // fresh: a push from Activity or Settings. Released Shell creates a new AgentPage then,
     // so no earlier run stays on screen and a failed load shows the full error, not LOST CONTACT.
@@ -50,6 +52,9 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
                 _proposals = [];
                 _connectionLost = false;
                 _skippedExpanded = false;
+                _stopping = false;
+                _removingCarts = [];
+                _openGeneration++;
             }
             _loading = _status is null;
             _error = null;
@@ -60,6 +65,12 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     public void Close() => StopWatching();
 
     private void OnMain(Action action) => DispatchQueue.MainQueue.DispatchAsync(() => SetState(action));
+
+    private void OnMain(int generation, Action action) => DispatchQueue.MainQueue.DispatchAsync(() =>
+    {
+        if (generation == _openGeneration)
+            SetState(action);
+    });
 
     private CancellationToken RestartWatching()
     {
@@ -245,7 +256,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     }
 
     // Reloads the current run after an action changed it (remove cart).
-    private async Task RefreshRunAsync()
+    private async Task RefreshRunAsync(int generation)
     {
         if (_run is not { } current)
             return;
@@ -253,7 +264,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         var ledger = await _agentApi.GetLedgerAsync(current.Id, -1);
         var proposals = await _agentApi.GetProposalsAsync(current.Id);
         var status = await _agentApi.GetStatusAsync();
-        OnMain(() =>
+        OnMain(generation, () =>
         {
             _run = run;
             _ledger = ledger.OrderBy(entry => entry.Seq).ToList();
@@ -354,12 +365,12 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         if (_run is not { Status: RunStatus.Running } run || _stopping)
             return;
 
+        var generation = _openGeneration;
         SetState(() => _stopping = true);
         try
         {
             var stopped = await _agentApi.StopRunAsync(run.Id);
-            _run = stopped;
-            OnMain(() =>
+            OnMain(generation, () =>
             {
                 _run = stopped;
                 _stopping = false;
@@ -369,7 +380,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not stop agent run {RunId}", run.Id);
-            OnMain(() => { _stopping = false; _toast.Error("Could not stop the run. Try again."); });
+            OnMain(generation, () => { _stopping = false; _toast.Error("Could not stop the run. Try again."); });
         }
     }
 
@@ -378,21 +389,22 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         if (_removingCarts.Contains(entry.Id))
             return;
 
+        var generation = _openGeneration;
         SetState(() => _removingCarts = [.. _removingCarts, entry.Id]);
         try
         {
             await _agentApi.RemoveCartAsync(entry.Id);
-            await RefreshRunAsync();
-            OnMain(() => _toast.Success("Cart removed"));
+            await RefreshRunAsync(generation);
+            OnMain(generation, () => _toast.Success("Cart removed"));
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not remove the cart for ledger entry {EntryId}", entry.Id);
-            OnMain(() => _toast.Error("Could not remove the cart. Try again."));
+            OnMain(generation, () => _toast.Error("Could not remove the cart. Try again."));
         }
         finally
         {
-            OnMain(() => _removingCarts = _removingCarts.Where(id => id != entry.Id).ToHashSet());
+            OnMain(generation, () => _removingCarts = _removingCarts.Where(id => id != entry.Id).ToHashSet());
         }
     }
 

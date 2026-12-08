@@ -160,19 +160,19 @@ internal sealed class AppRoot : Component
         SetState(() => _page = page);
     }
 
-    protected override Element Body() => new Theme("app.theme")
-    {
-        TintLight = "#86543F",
-        TintDark = "#FCEFE1",
-        // The Theme root applies its own preferredColorScheme; an inner .PreferredColorScheme does not win over it.
-        ColorScheme = _theme switch
-        {
-            ThemeMode.Light => "light",
-            ThemeMode.Dark => "dark",
-            _ => "",
-        },
-        Children = [_databaseReady ? Page() : InitializationShell()]
-    };
+    // Released ApplicationTheme: the coffee tint and the saved theme mode, as
+    // VStack(spacing: 0) { page }.frame(maxWidth: .infinity, maxHeight: .infinity).tint(...).preferredColorScheme(...).
+    // The VStack keeps one root while the page changes from the init shell to the app.
+    protected override Element Body() =>
+        new VStack("app.root") { Spacing = 0, Children = [_databaseReady ? Page() : InitializationShell()] }
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .Tint(Color.Dynamic(Color.FromHex("#86543F"), Color.FromHex("#FCEFE1")))
+            .PreferredColorScheme(_theme switch
+            {
+                ThemeMode.Light => ColorScheme.Light,
+                ThemeMode.Dark => ColorScheme.Dark,
+                _ => null,
+            });
 
     // Released AppShell.RenderInitializationShell().
     private Element InitializationShell() => new VStack("app.init")

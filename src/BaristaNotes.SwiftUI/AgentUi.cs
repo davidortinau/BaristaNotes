@@ -223,35 +223,3 @@ internal static class AgentUi
         .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
         .Background(Ui.Surface);
 }
-
-// Released FeedbackService toasts at the top: success 2 s (check), error 5 s (close), info 3 s (info).
-internal sealed class AgentToast
-{
-    public string Message { get; private set; } = "";
-    public bool Shown { get; private set; }
-    private string _symbol = "checkmark.circle";
-    private double _duration = 2;
-
-    public void Success(string message) => Set(message, "checkmark.circle", 2);
-    public void Error(string message) => Set(message, "xmark", 5);
-    public void Info(string message) => Set(message, "info.circle", 3);
-
-    private void Set(string message, string symbol, double duration)
-    {
-        Message = message;
-        _symbol = symbol;
-        _duration = duration;
-        Shown = true;
-    }
-
-    public Toast Wrap(string key, Action<Action> setState, Element child) => new(key)
-    {
-        Message = Message,
-        IsPresented = Shown,
-        Symbol = _symbol,
-        Duration = _duration,
-        Edge = "top",
-        Dismissed = _ => setState(() => Shown = false),
-        Children = [child],
-    };
-}

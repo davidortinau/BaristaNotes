@@ -24,7 +24,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
     private IReadOnlyList<BeanFilterOptionDto> _filterBeans = [];
     private IReadOnlyList<UserProfileDto> _filterPeople = [];
     private int _filteredTotal;
-    private readonly AgentToast _toast = new();
+    private readonly ToastState _toast = new();
 
     public void ShowSuccess(string message) => SetState(() => _toast.Success(message));
 

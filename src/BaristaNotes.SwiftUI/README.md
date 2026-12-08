@@ -72,7 +72,9 @@ The Apple SDK `27.2.11039` does not permit `dotnet publish` for simulator RIDs.
 
 ## Beans, origin map, and filter journey
 
-The app root is a `Theme` with two tabs: Shots and Beans (`AppRoot.cs`).
+The app root is one stable `VStack` with `.Tint` and `.PreferredColorScheme`
+(`AppRoot.cs`). Toasts are the app-owned `AppToast` (`AppToast.cs`), made from
+plain Next primitives.
 `BeansScreen.cs` shows:
 
 - A MapKit `Map` with one pin for each bean origin. Tap a pin to filter the

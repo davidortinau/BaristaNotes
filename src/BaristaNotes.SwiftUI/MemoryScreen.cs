@@ -13,7 +13,7 @@ internal sealed class MemoryScreen(ServiceProvider services, Action<string> navi
 {
     private readonly AgentApiClient _agentApi = services.GetRequiredService<AgentApiClient>();
     private readonly ILogger<MemoryScreen> _logger = services.GetRequiredService<ILogger<MemoryScreen>>();
-    private readonly AgentToast _toast = new();
+    private readonly ToastState _toast = new();
     private bool _loading = true;
     private string? _error;
     private MemoryView? _view;

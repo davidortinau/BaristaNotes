@@ -13,7 +13,7 @@ internal sealed class AgentRoastersScreen(ServiceProvider services, Action<strin
 {
     private readonly AgentApiClient _agentApi = services.GetRequiredService<AgentApiClient>();
     private readonly ILogger<AgentRoastersScreen> _logger = services.GetRequiredService<ILogger<AgentRoastersScreen>>();
-    private readonly AgentToast _toast = new();
+    private readonly ToastState _toast = new();
     private bool _loading = true;
     private string? _error;
     private AgentSettings? _settings;

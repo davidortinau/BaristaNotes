@@ -18,17 +18,18 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private string _mapPosition = "automatic";
     private bool _loading = true;
     private string? _error;
-    private string _toast = "";
-    private bool _toastShown;
+    private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
+    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
 
-    protected override Element Body() => new Toast("beans.toast")
+    protected override Element Body() => ((Element)new AppToast("beans.toast")
     {
-        Message = _toast,
-        IsPresented = _toastShown,
-        Symbol = "checkmark.circle",
-        Dismissed = _ => SetState(() => _toastShown = false),
+        ToastId = _toast.Id,
+        Message = _toast.Message,
+        IsPresented = _toast.Shown,
+        Symbol = _toast.Symbol,
+        Duration = _toast.Duration,
+        Dismissed = _ => SetState(_toast.Hide),
         Children =
         [
             // Released iOS Beans page: one scroller (hero map, header, rows) over the bottom row.
@@ -48,7 +49,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
              .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Vertical),
         ],
-    }.ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
+    }).ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
 
     private const double HeroHeight = 372;
 

@@ -14,17 +14,18 @@ internal sealed class EquipmentScreen(ServiceProvider services, Action<string> n
     private readonly ILogger<EquipmentScreen> _logger = services.GetRequiredService<ILogger<EquipmentScreen>>();
     private IReadOnlyList<EquipmentDto> _items = [];
     private bool _loading = true;
-    private string _toast = "";
-    private bool _toastShown;
+    private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
+    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
 
-    protected override Element Body() => new Toast("equipment.toast")
+    protected override Element Body() => new AppToast("equipment.toast")
     {
-        Message = _toast,
-        IsPresented = _toastShown,
-        Symbol = "checkmark.circle",
-        Dismissed = _ => SetState(() => _toastShown = false),
+        ToastId = _toast.Id,
+        Message = _toast.Message,
+        IsPresented = _toast.Shown,
+        Symbol = _toast.Symbol,
+        Duration = _toast.Duration,
+        Dismissed = _ => SetState(_toast.Hide),
         Children =
         [
             Ui.Page("equipment.page",

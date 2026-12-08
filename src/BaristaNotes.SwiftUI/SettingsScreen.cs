@@ -28,7 +28,7 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
     private int? _agentMemoryCount;
     private bool _agentFailed;
     private bool _agentSaving;
-    private readonly AgentToast _toast = new();
+    private readonly ToastState _toast = new();
 
     public void ShowSuccess(string message) => SetState(() => _toast.Success(message));
 

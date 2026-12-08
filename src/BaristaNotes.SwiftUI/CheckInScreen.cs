@@ -15,7 +15,7 @@ internal sealed class CheckInScreen(ServiceProvider services, Action<string> nav
     private readonly AgentApiClient _agentApi = services.GetRequiredService<AgentApiClient>();
     private readonly AgentSnapshotBuilder _localData = services.GetRequiredService<AgentSnapshotBuilder>();
     private readonly ILogger<CheckInScreen> _logger = services.GetRequiredService<ILogger<CheckInScreen>>();
-    private readonly AgentToast _toast = new();
+    private readonly ToastState _toast = new();
     private bool _loading = true;
     private string? _error;
     private List<OpenBag> _bags = [];

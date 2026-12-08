@@ -31,10 +31,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private bool _pickerChanged;
     private bool _fullRange;
     private double _scrollRequest;
-    private string _toast = "";
-    private bool _toastShown;
+    private readonly ToastState _toast = new();
     private string _error = "";
-    private bool _toastError;
     // Released ShotLoggingGridPage.cs:2409-2522 (AI tile) and Integrations/Popups/ShotAdvicePopup.cs.
     private AdviceWorkflow? _adviceWorkflow;
     private AdviceHost? _adviceHost;
@@ -82,14 +80,15 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             Children = [content],
         };
         // Released FeedbackService: a top pill for 2 s; an error shows the Close glyph, a success a check.
-        return new Toast("drink.toast")
+        return new AppToast("drink.toast")
         {
-            Message = _toast,
-            IsPresented = _toastShown,
-            Symbol = _toastError ? "xmark" : "checkmark.circle",
-            Duration = 2,
+            ToastId = _toast.Id,
+            Message = _toast.Message,
+            IsPresented = _toast.Shown,
+            Symbol = _toast.Symbol,
+            Duration = _toast.Duration,
             Edge = "top",
-            Dismissed = _ => SetState(() => _toastShown = false),
+            Dismissed = _ => SetState(_toast.Hide),
             Children = [advice],
         };
     }
@@ -537,9 +536,9 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             body);
     }
 
-    private void ShowToast(string message) => SetState(() => { _toast = message; _toastError = false; _toastShown = true; });
+    private void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 2));
 
-    private void ShowErrorToast(string message) => SetState(() => { _toast = message; _toastError = true; _toastShown = true; });
+    private void ShowErrorToast(string message) => SetState(() => _toast.Show(message, "xmark", 2));
 
     private void Leave(string page)
     {
@@ -730,8 +729,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             var editing = _shotId.HasValue;
             var shot = await provider.GetRequiredService<DrinkWorkflow>().SaveAsync(_draft, _shotId);
             _logger.LogInformation("Saved shot {ShotId}", shot.Id);
-            _toast = editing ? "Drink updated" : $"{_draft.DrinkType} logged";
-            _toastShown = true;
+            _toast.Show(editing ? "Drink updated" : $"{_draft.DrinkType} logged", "checkmark.circle", 2);
             saved();
             if (!editing)
             {

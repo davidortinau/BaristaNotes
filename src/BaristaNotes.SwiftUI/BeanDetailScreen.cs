@@ -27,10 +27,9 @@ internal sealed class BeanDetailScreen(
     private bool _confirmDelete;
     private string? _error;
     private int _generation;
-    private string _toast = "";
-    private bool _toastShown;
+    private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
+    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
 
     public void Open(int? id)
     {
@@ -72,14 +71,16 @@ internal sealed class BeanDetailScreen(
                 Ui.ActionTile("bean.detail.cancel", "CANCEL", () => close(null)),
                 Ui.ActionTile("bean.detail.save", _saving ? "SAVING…" : "ADD", Save, inverted: true),
             ];
-        return new Toast("bean.detail.toast")
+        return ((Element)new AppToast("bean.detail.toast")
         {
-            Message = _toast,
-            IsPresented = _toastShown,
-            Symbol = "checkmark.circle",
-            Dismissed = _ => SetState(() => _toastShown = false),
+            ToastId = _toast.Id,
+            Message = _toast.Message,
+            IsPresented = _toast.Shown,
+            Symbol = _toast.Symbol,
+            Duration = _toast.Duration,
+            Dismissed = _ => SetState(_toast.Hide),
             Children = [Page(editing, title, body, actions)],
-        }
+        })
         .ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
     }
 

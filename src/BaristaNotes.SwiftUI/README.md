@@ -1,15 +1,15 @@
 # BaristaNotes SwiftUI Next fit spike
 
 This is a separate native iOS head, not a MAUI port. It uses
-`Microsoft.SwiftUI.Next` `0.2.0-next.20261207.38` and references
+`Microsoft.SwiftUI.Next` `0.2.0-next.20261207.39` and references
 `BaristaNotes.Core` without changes.
 
 ## Run
 
 The project-level `NuGet.Config` points to `lib/swiftui-next` at the repository
 root. `.gitignore` excludes `*.nupkg`, so copy
-`Microsoft.SwiftUI.Next.0.2.0-next.20261207.38.nupkg` (SHA-256
-`e407578e4cd378bd1ccaeef2690d34d0ee72811ca09ab622dc62bf4b5ec4b183`) into that
+`Microsoft.SwiftUI.Next.0.2.0-next.20261207.39.nupkg` (SHA-256
+`3fb56249d0ebfff531d88976568960d21a28f3b4e96c47a6a13f1ca619f2613b`) into that
 folder before restore, or change only this project's feed path.
 
 ```sh
@@ -46,38 +46,26 @@ are used with the existing coffee background and tint palette.
 
 ## NativeAOT evaluation
 
-The `.38` Debug build passes. A diagnostic NativeAOT simulator build is:
+Status: NativeAOT ready (compile only). The app runs on CoreCLR. Do not install
+the NativeAOT build.
 
-```sh
-dotnet build src/BaristaNotes.SwiftUI/BaristaNotes.SwiftUI.csproj \
-  -c Release -r iossimulator-arm64 -p:PublishAot=true \
-  -p:PublishAotUsingRuntimePack=true -p:_IsPublishing=true
-```
-
-On Apple SDK `27.2.11039`, `_IsPublishing=true` is required for this
-diagnostic build to use NativeAOT. Confirm ILC ran and the `.app` has no
-managed assemblies. This build does not replace device publish evidence.
-
-The `.38` diagnostic build emits 601 unique IL/AOT warnings: 0 from
-`Microsoft.SwiftUI.Next`, 0 from app code, and all others from EF Core and its
-dependencies (mostly IL3050 and IL2026). The decision is not to install this
-warning-bearing diagnostic build, so the NativeAOT runtime journey is not run.
-No warnings are suppressed. `TrimmerSingleWarn=false` expands the
-assembly summaries into individual warnings.
-
-Unsigned device publish uses:
+Package `.39` has `ios-arm64`, `ios-arm64-simulator`, and `macos` slices. The
+unsigned device publish compiles:
 
 ```sh
 dotnet publish src/BaristaNotes.SwiftUI/BaristaNotes.SwiftUI.csproj \
   -c Release -r ios-arm64 -p:PublishAot=true \
-  -p:PublishAotUsingRuntimePack=true \
+  -p:PublishAotUsingRuntimePack=true -p:TrimmerSingleWarn=false \
   -p:EnableCodeSigning=false -p:BuildIpa=false
 ```
 
-Package `.38` lacks an iOS device framework, so this publish is blocked
-before AOT analysis with: `No matching framework found inside
-'.../Microsoft.SwiftUI.Next.resources.zip'. SupportedPlatform: 'ios',
-SupportedPlatformVariant: '', SupportedArchitectures: 'ARM64'.` The
-xcframework contains only `ios-arm64-simulator`. Signed device publishing also needs a provisioning
-profile. The Apple SDK does not permit `dotnet publish` for simulator
-RIDs; that restriction is not overridden here.
+The output is `bin/Release/net11.0-ios/ios-arm64/BaristaNotes.SwiftUI.app`
+(arm64 native binary, no managed assemblies). The publish emits 601 unique
+IL/AOT warnings: 0 from `Microsoft.SwiftUI.Next`, 0 from app code, and 601 from
+EF Core and its dependencies. By code: IL3050 270, IL2060 93, IL2072 67,
+IL2026 66, IL2075 19, IL2067 18, IL2111 12, IL2076 9, IL2091 6, IL3051 5,
+IL2087 5, IL2090 4, IL2070 4, IL2062 4, IL2081 3, IL2046 3, IL3002 2, IL2092 2,
+IL2074 2, IL2071 2, IL2069 2, IL2055 2, IL2093 1. No warnings are suppressed.
+The EF Core warnings are future work.
+
+The Apple SDK `27.2.11039` does not permit `dotnet publish` for simulator RIDs.

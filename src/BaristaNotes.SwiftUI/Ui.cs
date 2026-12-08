@@ -140,7 +140,7 @@ internal static class Ui
         {
             Alignment = HorizontalAlignment.Leading,
             Spacing = 0,
-            Children = [Caps($"{key}.label", label), new Spacer($"{key}.spacer"), Label($"{key}.title", title, size, bold: true).LineLimit(2)]
+            Children = [Caps($"{key}.label", label), Label($"{key}.title", title, size, bold: true).LineLimit(2)]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)

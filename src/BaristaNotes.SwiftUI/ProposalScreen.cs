@@ -205,7 +205,8 @@ internal sealed class ProposalScreen(ServiceProvider services, Action<string> na
                 onCancel: () => SetState(() => _confirmNever = false))
             : null;
         return _toast.Wrap("proposal.toast", SetState, AppPopup.Over("proposal.popup",
-            AgentUi.PageFrame("proposal.page", Header(), Content(), Footer(), navigate, back), confirm));
+            AgentUi.PageFrame("proposal.page", Header(), Content(), Footer(), navigate, back), confirm,
+            onBackgroundTap: () => SetState(() => _confirmNever = false)));
     }
 
     private Element Header() => _proposal is not { } proposal

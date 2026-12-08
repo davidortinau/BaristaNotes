@@ -314,7 +314,9 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     // Released picker lists add header and footer spacers of half the list height, so the first and
     // last rows can scroll to the center. With no selection there are no spacers, so the rows start
-    // at the top (ShotLoggingGridPage.cs:1576-1613; early return at :1580-1583).
+    // at the top (ShotLoggingGridPage.cs:1576-1613; early return at :1580-1583). The People columns are
+    // different: they always center a row, row 0 when there is no selection (ShotLoggingGridPage.cs:1069-1071),
+    // so they always pass hasSelection: true.
     private Element[] Centered(string key, IEnumerable<Element> rows, bool hasSelection) =>
         hasSelection
             ? [new Spacer(key + ".head").Frame(height: _listHeight / 2), .. rows, new Spacer(key + ".foot").Frame(height: _listHeight / 2)]
@@ -504,7 +506,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             Padding = 0,
             Spacing = 0,
             Lazy = true,
-            ScrollTarget = selectedId is int id ? $"{key}.{id}" : "",
+            ScrollTarget = (selectedId ?? _draft.AvailableUsers.FirstOrDefault()?.Id) is int id ? $"{key}.{id}" : "",
             ScrollAnchor = "center",
             ScrollRequest = _scrollRequest,
             Children = Centered(key, _draft.AvailableUsers.Select(u =>
@@ -528,7 +530,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                         }.Padding(EdgeSet.Vertical, 12).Frame(maxWidth: double.PositiveInfinity).ContentShape(Shape.Rectangle)
                     ]
                 }.ButtonStyle(PrimitiveButtonStyle.Plain);
-            }), _draft.AvailableUsers.Any(u => u.Id == selectedId)),
+            }), hasSelection: true),
         });
         Element body = _draft.AvailableUsers.Count == 0
             ? Ui.Label("people.empty", "No people. Add a profile from Settings.", 16, color: Ui.TextSecondary)

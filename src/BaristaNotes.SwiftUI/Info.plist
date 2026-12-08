@@ -6,6 +6,10 @@
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSRequiresIPhoneOS</key><true/>
+  <!-- Same usage text as the released app (BaristaNotes.iOS/Info.plist:15-20). -->
+  <key>NSSpeechRecognitionUsageDescription</key><string>BaristaNotes uses speech recognition to let you log shots hands-free while brewing.</string>
+  <key>NSMicrophoneUsageDescription</key><string>BaristaNotes needs microphone access to hear your voice commands.</string>
+  <key>NSCameraUsageDescription</key><string>BaristaNotes needs camera access to count people and calculate coffee needs</string>
   <key>UIDeviceFamily</key><array><integer>1</integer></array>
   <key>UILaunchScreen</key>
   <dict>

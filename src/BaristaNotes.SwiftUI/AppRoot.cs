@@ -14,6 +14,7 @@ namespace BaristaNotes.SwiftUI;
 internal sealed class AppRoot : Component
 {
     private readonly DrinkScreen _drink;
+    private readonly VoiceLayer _voice;
     private readonly ActivityScreen _activity;
     private readonly SettingsScreen _settings;
     private readonly BeansScreen _beans;
@@ -46,8 +47,11 @@ internal sealed class AppRoot : Component
     {
         _database = services.GetRequiredService<DatabaseInitializationService>();
         _logger = services.GetRequiredService<ILogger<AppRoot>>();
-        _drink = new DrinkScreen(services, Navigate, () => _activity!.Load());
-        _activity = new ActivityScreen(services, Navigate, id => { _drink.Open(id); Navigate("drink"); });
+        _voice = new VoiceLayer(services);
+        services.GetRequiredService<NextVoicePlatformActions>().Navigator = Navigate;
+        _drink = new DrinkScreen(services, Navigate, () => _activity!.Load(), () => _ = _voice.ToggleAsync());
+        _activity = new ActivityScreen(services, Navigate, id => { _drink.Open(id); Navigate("drink"); },
+            () => { Navigate("drink"); _ = _voice.OpenAsync(); });
         _settings = new SettingsScreen(services, Navigate, mode => SetState(() => _theme = mode));
         _theme = ThemePreference.Read(services.GetRequiredService<IPreferencesStore>());
         _beans = new BeansScreen(services, Navigate, id => { _beanDetail!.Open(id); Navigate("bean-detail"); });
@@ -183,7 +187,7 @@ internal sealed class AppRoot : Component
     // VStack(spacing: 0) { page }.frame(maxWidth: .infinity, maxHeight: .infinity).tint(...).preferredColorScheme(...).
     // The VStack keeps one root while the page changes from the init shell to the app.
     protected override Element Body() =>
-        new VStack("app.root") { Spacing = 0, Children = [_databaseReady ? Page() : InitializationShell()] }
+        new VStack("app.root") { Spacing = 0, Children = [_databaseReady ? WithVoice(Page()) : InitializationShell()] }
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .Tint(Color.Dynamic(Color.FromHex("#86543F"), Color.FromHex("#FCEFE1")))
             .PreferredColorScheme(_theme switch
@@ -233,6 +237,14 @@ internal sealed class AppRoot : Component
             .NavigationTitle("Starting")
             .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline),
         ],
+    };
+
+    // Released VoiceOverlay is a window overlay over every page (Services/VoiceOverlay.cs:14). The voice
+    // layer stays in the tree, so its alert and session state survive a page change.
+    private Element WithVoice(Element page) => new CustomLayout("app.voice")
+    {
+        Layout = AppOverlayLayout.Instance,
+        Children = [page, new ComponentHost("voice.host", _voice)],
     };
 
     private Element Page() => _page switch

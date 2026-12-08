@@ -43,6 +43,16 @@ internal static class Program
                 client.BaseAddress = agentApi.AbsoluteUri.EndsWith('/') ? agentApi : new Uri(agentApi.AbsoluteUri + "/");
         });
         services.AddSingleton<BaristaNotes.Services.Agent.AgentSnapshotBuilder>();
+        // D1-5: the released voice and photo services (VoiceServiceExtensions.cs:11-17, ImageServiceExtensions.cs:11),
+        // with the native speech and camera services that the UIKit head uses (NativeServices.cs).
+        services.AddSingleton<NextVoiceOverlay>();
+        services.AddSingleton<IOverlayService>(p => p.GetRequiredService<NextVoiceOverlay>());
+        services.AddSingleton<BaristaNotes.Native.iOS.NativeCameraCapture>();
+        services.AddSingleton<BaristaNotes.Native.iOS.INativePhotoCapture>(p => p.GetRequiredService<BaristaNotes.Native.iOS.NativeCameraCapture>());
+        services.AddSingleton<NextVoicePlatformActions>();
+        services.AddSingleton<IVoicePlatformActions>(p => p.GetRequiredService<NextVoicePlatformActions>());
+        services.AddScoped<ISpeechRecognitionService, BaristaNotes.Native.iOS.NativeSpeechRecognitionService>();
+        services.AddBaristaNotesVoice();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var root = new AppRoot(provider);
         root.Start();

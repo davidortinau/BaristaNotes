@@ -29,6 +29,8 @@
     <!-- D16: reuse the UIKit head's native services as they are. -->
     <Compile Include="../BaristaNotes.iOS/NativePhotoLibraryPicker.cs" Link="Native/NativePhotoLibraryPicker.cs" />
     <Compile Include="../BaristaNotes.iOS/NativeAdviceConfiguration.cs" Link="Native/NativeAdviceConfiguration.cs" />
+    <!-- D1-5: the same native speech and camera services as the UIKit head (no second implementation). -->
+    <Compile Include="../BaristaNotes.iOS/NativeSpeechRecognitionService.cs;../BaristaNotes.iOS/NativeSpeechPermissions.cs;../BaristaNotes.iOS/SpeechPermissionPreflight.cs;../BaristaNotes.iOS/NativeUiThread.cs;../BaristaNotes.iOS/NativeCameraCapture.cs;../BaristaNotes.iOS/NativePhotoRequest.cs" Link="Native/%(Filename)%(Extension)" />
     <!-- Agent routes: reuse the released app's agent client and text as they are. -->
     <Compile Include="../BaristaNotes/Services/Agent/AgentApiAddress.cs;../BaristaNotes/Services/Agent/AgentApiClient.cs;../BaristaNotes/Services/Agent/AgentHomeCard.cs;../BaristaNotes/Services/Agent/AgentText.cs;../BaristaNotes/Services/Agent/AgentSnapshotBuilder.cs;../BaristaNotes/Services/Agent/AgentSnapshotMapper.cs" Link="Agent/%(Filename)%(Extension)" />
     <!-- The linked agent files use the released app's global usings. -->

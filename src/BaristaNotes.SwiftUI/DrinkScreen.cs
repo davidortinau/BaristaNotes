@@ -14,8 +14,8 @@ namespace BaristaNotes.SwiftUI;
 
 // New Drink / Edit Drink. Port of Pages/ShotLoggingGridPage.cs: the tile grid, the full-page pickers,
 // the Log Drink tile, and the bottom bar. AI advice (edit mode) runs the shared AdviceWorkflow.
-// Voice and photo analysis are not moved yet (see the screen inventory).
-internal sealed class DrinkScreen(ServiceProvider services, Action<string> navigate, Action saved) : Component
+// The voice tile opens the app-wide VoiceLayer; the photo tile runs the shared PhotoWorkflow in PhotoLayer.
+internal sealed class DrinkScreen(ServiceProvider services, Action<string> navigate, Action saved, Action toggleVoice) : Component
 {
     private enum PickerKind { None, BrewMethod, DrinkType, Bag, Rating, DoseIn, Yield, Time, Grind, WaterTemp, People, Machine, Grinder }
 
@@ -32,6 +32,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private bool _fullRange;
     private double _scrollRequest;
     private readonly ToastState _toast = new();
+    private PhotoLayer? _photoLayer;
+    private PhotoLayer Photo => _photoLayer ??= new PhotoLayer(services, () => true, Leave);
     private string _error = "";
     // Released ShotLoggingGridPage.cs:2409-2522 (AI tile) and Integrations/Popups/ShotAdvicePopup.cs.
     private AdviceWorkflow? _adviceWorkflow;
@@ -79,6 +81,11 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             Dismissed = _ => CloseAdvice(),
             Children = [content],
         };
+        Element page = new CustomLayout("drink.photo")
+        {
+            Layout = AppOverlayLayout.Instance,
+            Children = [advice, new ComponentHost("drink.photo.host", Photo)],
+        };
         // Released FeedbackService: a top pill for 2 s; an error shows the Close glyph, a success a check.
         return new AppToast("drink.toast")
         {
@@ -89,7 +96,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             Duration = _toast.Duration,
             Edge = "top",
             Dismissed = _toast.DismissFor(SetState),
-            Children = [advice],
+            Children = [page],
         };
     }
 
@@ -133,10 +140,10 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         rows.Add(Ui.NavRow("drink.nav",
             Ui.NavTile("drink.nav.feed", Ui.GlyphFeed, "Activity", () => Leave("activity")),
             Ui.NavTile("drink.nav.settings", Ui.GlyphSettings, "Settings", () => Leave("settings")),
-            Ui.NavTile("drink.nav.voice", Ui.GlyphMic, "Voice", () => ShowToast("Voice needs the AI service")),
+            Ui.NavTile("drink.nav.voice", Ui.GlyphMic, "Voice", toggleVoice),
             _shotId.HasValue
                 ? Ui.NavTile("drink.nav.ai", Ui.GlyphAi, "Get AI advice", RequestAdvice)
-                : Ui.NavTile("drink.nav.camera", Ui.GlyphCamera, "Photo", () => ShowToast("Photo analysis needs the AI service"))));
+                : Ui.NavTile("drink.nav.camera", Ui.GlyphCamera, "Photo", () => _ = Photo.RunAsync())));
         return new VStack("drink.grid") { Spacing = 1, Children = rows.ToArray() }
             .Padding(EdgeSet.Horizontal, 1)
             .Background(Ui.Outline)
@@ -543,6 +550,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private void Leave(string page)
     {
         StopAdvice();
+        _photoLayer?.Retire();
         navigate(page);
     }
 

@@ -12,7 +12,7 @@ namespace BaristaNotes.SwiftUI;
 
 // Activity feed. Port of Pages/ActivityFeedPage.cs: header tile, shot rows, empty and error states,
 // the agent home card, the filter sheet, and the bottom bar.
-internal sealed class ActivityScreen(ServiceProvider services, Action<string> navigate, Action<int> openShot) : Component
+internal sealed class ActivityScreen(ServiceProvider services, Action<string> navigate, Action<int> openShot, Action openVoice) : Component
 {
     private const int PageSize = 50;
     private readonly ILogger<ActivityScreen> _logger = services.GetRequiredService<ILogger<ActivityScreen>>();
@@ -57,7 +57,7 @@ internal sealed class ActivityScreen(ServiceProvider services, Action<string> na
                 Ui.NavTile("activity.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
                 Ui.NavTile("activity.nav.filter", Ui.GlyphFilter, _filters.HasFilters ? "Filter, active" : "Filter", OpenFilter,
                     glyphColor: _filters.HasFilters ? Ui.Accent : null),
-                Ui.NavTile("activity.nav.voice", Ui.GlyphMic, "Voice", () => { })),
+                Ui.NavTile("activity.nav.voice", Ui.GlyphMic, "Voice", openVoice)),
         ]
     }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
      .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);

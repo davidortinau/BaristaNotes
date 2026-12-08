@@ -250,19 +250,20 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         scope.ServiceProvider.GetRequiredService<DrinkWorkflow>().ChangeBrewMethod(_draft, method, _shotId.HasValue);
     }
 
+    // Released MAUI Buttons add about 14pt of inner horizontal inset.
     // Released picker header: Close at the leading edge, centered caps title, Done or Clear at the trailing edge.
     private static Element PickerHeader(string title, Action close, (string Title, Action Action)? trailing) =>
         new HStack("picker.header")
         {
             Children =
             [
-                new Button("picker.close") { Action = close, Children = [Ui.Label("picker.close.text", "Close", 16, color: Ui.TextSecondary)] }
+                new Button("picker.close") { Action = close, Children = [Ui.Label("picker.close.text", "Close", 16, color: Ui.TextSecondary).Padding(new EdgeInsets(0, 14, 0, 14))] }
                     .ButtonStyle(PrimitiveButtonStyle.Plain).Frame(minWidth: 64, minHeight: 44, alignment: Alignment.Leading),
                 new Spacer("picker.s1"),
                 Ui.Caps("picker.title", title, 12, 3),
                 new Spacer("picker.s2"),
                 trailing is { } t
-                    ? new Button("picker.trailing") { Action = t.Action, Children = [Ui.Label("picker.trailing.text", t.Title, 16, bold: t.Title == "Done", color: t.Title == "Done" ? Ui.Accent : Ui.TextSecondary)] }
+                    ? new Button("picker.trailing") { Action = t.Action, Children = [Ui.Label("picker.trailing.text", t.Title, 16, bold: t.Title == "Done", color: t.Title == "Done" ? Ui.Accent : Ui.TextSecondary).Padding(new EdgeInsets(0, 14, 0, 14))] }
                         .ButtonStyle(PrimitiveButtonStyle.Plain).Frame(minWidth: 64, minHeight: 44, alignment: Alignment.Trailing)
                     : new Spacer("picker.trailing.none").Frame(width: 64),
             ]
@@ -281,6 +282,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             : new Scroll("picker.list")
             {
+                Padding = 0,
                 Lazy = true,
                 ScrollTarget = items.FirstOrDefault(i => i.Selected).Key is { } k ? $"picker.row.{k}" : "",
                 ScrollAnchor = "center",

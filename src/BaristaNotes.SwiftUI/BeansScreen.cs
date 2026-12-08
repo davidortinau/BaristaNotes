@@ -82,7 +82,8 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             Pins = places.Select(place => new MapPin
             {
                 Identifier = place.Id,
-                Title = $"{place.Label} ({place.Beans.Count})",
+                // Released marker label: place name and bean count.
+                Title = $"{place.Location.Name} ({place.Beans.Count})",
                 Latitude = place.Location.Latitude,
                 Longitude = place.Location.Longitude
             }).ToArray(),

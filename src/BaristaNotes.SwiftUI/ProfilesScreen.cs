@@ -34,7 +34,8 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
                     Ui.NavTile("profiles.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
                     Ui.NavTile("profiles.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
                     Ui.NavTile("profiles.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
-                    Ui.NavTile("profiles.nav.add", Ui.GlyphAdd, "Add profile", () => openDetail(null), inverted: true))),
+                    Ui.NavTile("profiles.nav.add", Ui.GlyphAdd, "Add profile", () => openDetail(null), inverted: true)))
+                .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
         ],
     };
 

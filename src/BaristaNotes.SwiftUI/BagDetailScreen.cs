@@ -70,7 +70,8 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
                 Ui.Page("bag.detail.page",
                     Ui.HeaderTile("bag.detail.header", editing ? "Edit bag" : "New bag", title, Ui.HeaderTitleSize(title)),
                     body,
-                    Ui.NavRow("bag.detail.actions", actions)),
+                    Ui.NavRow("bag.detail.actions", actions))
+                .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
     }

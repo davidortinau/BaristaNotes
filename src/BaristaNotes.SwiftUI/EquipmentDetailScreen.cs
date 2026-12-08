@@ -77,7 +77,8 @@ internal sealed class EquipmentDetailScreen(ServiceProvider services, Action<str
                 Ui.Page("equipment.detail.page",
                     Ui.HeaderTile("equipment.detail.header", editing ? "Edit equipment" : "New equipment", title, Ui.HeaderTitleSize(title)),
                     body,
-                    Ui.NavRow("equipment.detail.actions", actions)),
+                    Ui.NavRow("equipment.detail.actions", actions))
+                .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
             ],
         };
     }

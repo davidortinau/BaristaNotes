@@ -34,7 +34,8 @@ internal sealed class EquipmentScreen(ServiceProvider services, Action<string> n
                     Ui.NavTile("equipment.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
                     Ui.NavTile("equipment.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
                     Ui.NavTile("equipment.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
-                    Ui.NavTile("equipment.nav.add", Ui.GlyphAdd, "Add equipment", () => openDetail(null), inverted: true))),
+                    Ui.NavTile("equipment.nav.add", Ui.GlyphAdd, "Add equipment", () => openDetail(null), inverted: true)))
+                .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
         ],
     };
 

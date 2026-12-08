@@ -111,9 +111,9 @@ internal sealed class BeanDetailScreen(
         // a late commit cannot write into the next draft after Open().
         var draft = _draft;
         yield return Ui.FieldTile("bean.detail.name", "Name", _draft.Name, "Bean name (required)", text => SetState(() => draft.Name = text));
-        yield return Ui.FieldTile("bean.detail.roaster", "Roaster", _draft.Roaster, "Roaster name", text => SetState(() => draft.Roaster = text));
-        yield return Ui.FieldTile("bean.detail.origin", "Origin", _draft.Origin, "Country or region", text => SetState(() => draft.Origin = text));
-        yield return Ui.FieldTile("bean.detail.url", "Roaster URL", _draft.RoasterUrl, "https://… (where to reorder these beans)", text => SetState(() => draft.RoasterUrl = text));
+        yield return Ui.FieldTile("bean.detail.roaster", "Roaster", _draft.Roaster, "Roaster name", text => SetState(() => draft.Roaster = text), size: 18, minHeight: 90);
+        yield return Ui.FieldTile("bean.detail.origin", "Origin", _draft.Origin, "Country or region", text => SetState(() => draft.Origin = text), size: 18, minHeight: 90);
+        yield return Ui.FieldTile("bean.detail.url", "Roaster URL", _draft.RoasterUrl, "https://… (where to reorder these beans)", text => SetState(() => draft.RoasterUrl = text), size: 18, minHeight: 90);
         yield return Ui.NotesTile("bean.detail.notes", "Notes", _draft.Notes, "Tasting notes, processing method…", text => SetState(() => draft.Notes = text));
         if (_error is not null)
             yield return Ui.ErrorTile("bean.detail.error", _error);

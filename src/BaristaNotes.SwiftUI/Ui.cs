@@ -201,7 +201,8 @@ internal static class Ui
         TwoLine(key, label, subtitle, size, Glyph(key + ".chevron", GlyphChevron, 24), tap);
 
     // Released form tiles: a caps label over an input.
-    public static Element FieldTile(string key, string label, string value, string placeholder, Action<string> changed) =>
+    public static Element FieldTile(string key, string label, string value, string placeholder, Action<string> changed,
+        double size = 22, double minHeight = 100) =>
         new VStack(key)
         {
             Alignment = HorizontalAlignment.Leading,
@@ -216,11 +217,11 @@ internal static class Ui
                     PlaceholderColorLight = "#7C706780",
                     PlaceholderColorDark = "#C5BFBB80",
                     Changed = changed,
-                }.Font(Font.Custom(SemiBold, 22)).ForegroundStyle(TextPrimary),
+                }.Font(Font.Custom(SemiBold, size)).ForegroundStyle(TextPrimary),
             ]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
-        .Frame(maxWidth: double.PositiveInfinity, minHeight: 100, alignment: Alignment.TopLeading)
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: minHeight, alignment: Alignment.TopLeading)
         .Background(Surface);
 
     public static Element NotesTile(string key, string label, string value, string placeholder, Action<string> changed) =>

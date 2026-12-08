@@ -247,10 +247,21 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
         });
     }
 
-    private static async Task<byte[]?> ReadPhotoAsync(IUserProfileService profiles, int id) =>
-        await profiles.GetProfileImagePathAsync(id) is { } path && File.Exists(path)
-            ? await File.ReadAllBytesAsync(path)
-            : null;
+    // As in the released avatar, an unreadable photo file shows no image; it is not a load or update error.
+    private async Task<byte[]?> ReadPhotoAsync(IUserProfileService profiles, int id)
+    {
+        try
+        {
+            return await profiles.GetProfileImagePathAsync(id) is { } path && File.Exists(path)
+                ? await File.ReadAllBytesAsync(path)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read photo for profile {ProfileId}", id);
+            return null;
+        }
+    }
 
     private Element ContextTile()
     {

@@ -20,9 +20,8 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private BeanOriginMapData? _origins;
     // Released BeanManagementPage keeps the selection as an OriginSelection (location keys), not a pin id.
     private OriginSelection? _selection;
-    private MapCameraUpdateContext? _cameraContext;
-    private IReadOnlyList<OriginCluster> _clusters = [];
-    private string _mapPosition = "automatic";
+    private OsmBeanMap? _map;
+    private string? _mapError;
     private bool _loading = true;
     private string? _error;
     private readonly ToastState _toast = new();
@@ -64,6 +63,9 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         var tiles = new List<Element>();
         var ready = !_loading && _error is null && _beans.Count > 0 && _origins is not null;
         tiles.Add(ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface));
+        // Released BeanMapView error row under the map.
+        if (ready && _mapError is not null)
+            tiles.Add(Ui.ErrorTile("beans.map.error", _mapError));
         tiles.Add(Header());
         if (_loading)
             tiles.Add(new Progress("beans.loading").Frame(maxWidth: double.PositiveInfinity, minHeight: 160).Background(Ui.Surface));
@@ -107,7 +109,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     // Released SelectOriginAsync: a tap on the selected group clears the filter. The camera does not move.
     private void SelectGroup(string key)
     {
-        var cluster = _clusters.FirstOrDefault(item => item.Selection.Key == key);
+        var cluster = (_map?.Clusters ?? []).FirstOrDefault(item => item.Selection.Key == key);
         SetState(() => _selection = cluster is null || _selection?.Key == key ? null : cluster.Selection);
     }
 
@@ -123,56 +125,21 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         place.Location.Name, place.Location.Longitude, place.Location.Latitude,
         OriginPrecision.ApproximateCountry, place.Beans)).ToArray();
 
-    // Released BeanMapView.UpdateOriginFeatures: group the locations whose screen points are within
-    // OriginClusterer.SeparationDistance, for the current camera. Plain SwiftUI Map has no clustering.
-    private IReadOnlyList<OriginCluster> Cluster(MapCameraUpdateContext? camera)
-    {
-        var locations = Locations();
-        if (camera is null || camera.Width <= 0 || camera.Height <= 0 || camera.Camera.Distance <= 0)
-            return locations.Select(location => new OriginCluster([location])).ToArray();
-        return OriginClusterer.Build(locations, location => MapProjection.ToScreen(camera, location.Latitude, location.Longitude));
-    }
-
-    private void CameraChanged(MapCameraUpdateContext camera)
-    {
-        var clusters = Cluster(camera);
-        var changed = !clusters.Select(item => item.Selection.Key).SequenceEqual(_clusters.Select(item => item.Selection.Key));
-        _logger.LogDebug("Map camera {Reason} lat {Latitude} lon {Longitude} distance {Distance} size {Width}x{Height}; groups {Groups}",
-            camera.Reason, camera.Camera.CenterCoordinate.Latitude, camera.Camera.CenterCoordinate.Longitude, camera.Camera.Distance, camera.Width, camera.Height,
-            string.Join(" | ", clusters.Select(item => item.MarkerLabel)));
-        _cameraContext = camera;
-        if (changed)
-            SetState(() => _clusters = clusters);
-    }
-
+    // G8a: the released Mapsui OSM map is a native view, so the app hosts its own UIKit map
+    // (OsmBeanMap) in a NativeView. The same instance is kept across renders.
     private Element MapTile()
     {
-        // As in the released map, a filter keeps every pin, and each group is one pin at the mean point.
-        if (_clusters.Count == 0)
-            _clusters = Cluster(_cameraContext);
-        return new Map("beans.map")
+        _map ??= new OsmBeanMap(_logger)
         {
-            Pins = _clusters.Select(cluster => new MapPin
-            {
-                Identifier = cluster.Selection.Key,
-                Title = cluster.MarkerLabel,
-                Latitude = cluster.Locations.Average(location => location.Latitude),
-                Longitude = MapProjection.MeanLongitude(cluster.Locations.Select(location => location.Longitude))
-            }).ToArray(),
-            // The released pin style ignores the selection (BeanMapView.UpdateOriginFeatures), so no pin is marked.
-            SelectedId = "",
-            Position = _mapPosition,
-            PositionChanged = position => _mapPosition = position,
-            CameraChanged = CameraChanged,
-            Height = HeroHeight,
-            AccessibilityText = "Bean origin map",
-            // The runtime sends an empty id for a tap on the map background. The released map ignores
-            // that tap (BeanMapView.OriginTapped), so only "All beans" clears the filter.
-            PinTapped = id =>
-            {
-                if (id.Length > 0) SelectGroup(id);
-            }
+            GroupTapped = SelectGroup,
+            TileFailed = message => SetState(() => _mapError = message),
         };
+        _map.SetLocations(Locations());
+        return new NativeView("beans.map")
+        {
+            View = _map,
+            AccessibilityText = "Bean origin map",
+        }.Frame(maxWidth: double.PositiveInfinity, minHeight: HeroHeight, maxHeight: HeroHeight);
     }
 
     // Released filter bar (BeanPageChrome): the selected country and an "All beans" button on the row surface.
@@ -222,7 +189,6 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             _origins = new BeanOriginMapData(beans);
             if (_selection is not null && !_selection.LocationKeys.All(key => _origins.Places.Any(place => place.Id == key)))
                 _selection = null;
-            _clusters = Cluster(_cameraContext);
             _error = error;
             _loading = false;
         }));

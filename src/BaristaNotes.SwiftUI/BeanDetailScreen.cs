@@ -82,6 +82,7 @@ internal sealed class BeanDetailScreen(
             IsPresented = _toast.Shown,
             Symbol = _toast.Symbol,
             Duration = _toast.Duration,
+            Edge = "top",
             Dismissed = _toast.DismissFor(SetState),
             Children = [Page(editing, title, body, actions)],
         })

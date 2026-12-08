@@ -74,7 +74,7 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
                 {
                     Alignment = HorizontalAlignment.Leading,
                     Spacing = 0,
-                    Children = [Ui.Caps("settings.header.label", "Settings"), new Spacer("settings.header.spacer"), Ui.Label("settings.header.mode", modeLabel, 28, bold: true)]
+                    Children = [Ui.Caps("settings.header.label", "Settings"), Ui.Label("settings.header.mode", modeLabel, 28, bold: true)]
                 }.Padding(new EdgeInsets(14, 16, 14, 16)).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading).FixedSize(horizontal: false, vertical: true).Background(Ui.Surface),
                 new Scroll("settings.body") { Spacing = 1, Padding = 0, BackgroundLight = "#D7C5B2", BackgroundDark = "#5A463B", Children = rows.ToArray() }
                     .Frame(maxHeight: double.PositiveInfinity).Background(Ui.Surface),

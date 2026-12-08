@@ -32,7 +32,17 @@ internal sealed class OsmBeanMap : MKMapView
         AccessibilityIdentifier = "BeanMap";
         ShowsCompass = false;
         Delegate = new MapDelegate(this);
-        AddOverlay(new OsmTileOverlay(this) { CanReplaceMapContent = true, MaximumZ = 19 }, MKOverlayLevel.AboveLabels);
+        AddOverlay(new OsmTileOverlay(this)
+        {
+            CanReplaceMapContent = true,
+            MaximumZ = 19,
+            // Mapsui draws one tile pixel per point (BruTile picks the level nearest to the map resolution in
+            // device-independent units). MapKit maps one tile pixel to one screen pixel, so on a 3x screen it
+            // loads deeper tiles, with more and smaller place labels. A 512 tile size makes MapKit load z2 at
+            // the world view, the same level as the released map (measured). The size must be a power of two:
+            // 768 and 1024 put the tiles in the wrong place.
+            TileSize = new CoreGraphics.CGSize(512, 512),
+        }, MKOverlayLevel.AboveLabels);
         var attribution = Attribution();
         AddSubview(attribution);
         NSLayoutConstraint.ActivateConstraints(

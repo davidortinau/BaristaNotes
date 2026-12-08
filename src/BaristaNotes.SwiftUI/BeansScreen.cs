@@ -22,6 +22,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private OriginSelection? _selection;
     private OsmBeanMap? _map;
     private string? _mapError;
+    private bool _heroPassed;
     private bool _loading = true;
     private string? _error;
     private readonly ToastState _toast = new();
@@ -39,6 +40,15 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         [
             // Released iOS Beans page: one scroller (hero map, header, rows) over the bottom row.
             // The map starts under the status bar and the bottom row reaches the screen bottom.
+            new CustomLayout("beans.chrome")
+            {
+                Layout = AppOverlayLayout.Instance,
+                Children = [Page(), StatusBarTint()],
+            },
+        ],
+    }).ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
+
+    private Element Page() =>
             new VStack("beans.page")
             {
                 Spacing = 1,
@@ -52,9 +62,18 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
                         Ui.NavTile("beans.nav.add", Ui.GlyphAdd, "Add bean", () => openDetail(null), inverted: true)),
                 ]
             }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
-             .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Vertical),
-        ],
-    }).ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
+             .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Vertical);
+
+    // Released BeanPageChrome.StatusBarTint: a Surface box with the height of the top inset, over the page.
+    // Opacity is 0.65 while the hero map shows and 1 after the list scrolls past it (BeanPageChrome.cs:220, :365-366).
+    // A zero-height frame at the safe-area top, with a background that ignores the top safe area, fills the
+    // status bar region exactly. Next has no .allowsHitTesting(false), so the strip takes touches (released
+    // InputTransparent = true); the map below the strip is not affected.
+    private Element StatusBarTint() =>
+        new VStack("beans.tint") { Spacing = 0, AccessibilityHidden = true }
+            .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0)
+            .Background(Ui.Surface.Opacity(_heroPassed ? 1 : 0.65), ignoresSafeAreaEdges: EdgeSet.Top)
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
 
     private const double HeroHeight = 372;
 
@@ -98,7 +117,15 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         }
         .Padding(new EdgeInsets(10, 16, 10, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
-        .Background(Ui.Surface);
+        .Background(Ui.Surface)
+        // The header follows the hero, so its global top is HeroHeight - offset. At or above 0 the offset
+        // has reached the hero height (released: offset >= _heroHeight).
+        .OnGeometryChange(CoordinateSpace.Global, frame =>
+        {
+            var passed = frame.Y <= 0;
+            if (passed != _heroPassed)
+                SetState(() => _heroPassed = passed);
+        });
 
     // Released row caption: roaster in upper case, else origin, else BEAN.
     private static string Caption(BeanDto bean) =>

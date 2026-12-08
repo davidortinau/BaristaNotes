@@ -139,10 +139,12 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
     }
 
     // A tappable released AdaptiveTwoLineTile is an 80pt Border with a 1pt Surface stroke. On iOS its visible
-    // surface is 0.5pt shorter at the top and the bottom, so the divider looks 2pt thick (measured, row 11 pair).
+    // surface is 0.5pt shorter at every edge, so the divider looks 2pt thick above and below and 0.5pt at the
+    // sides, and the content moves 1pt in from each side (measured, row 11 and row 12 pairs).
     internal const double StrokedTileMinHeight = 79;
 
-    internal static Element StrokedTile(Element tile) => tile.Padding(EdgeSet.Vertical, 0.5);
+    internal static Element StrokedTile(Element tile) =>
+        tile.Padding(EdgeSet.Horizontal, 0.5).Background(Ui.Surface).Padding(new EdgeInsets(0.5, 0.5, 0.5, 0.5));
 
     private Element MethodTile(BrewMethod method)
     {
@@ -280,8 +282,8 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
                             PlaceholderColorDark = "#C5BFBB80",
                             Changed = changed,
                         }.KeyboardType(KeyboardType.DecimalPad).Font(Font.Custom(Ui.SemiBold, 22)).ForegroundStyle(Ui.TextPrimary)
-                         // The released iOS Entry is 6pt taller below its text; the tile centers the stack (row 12 pair).
-                         .Padding(EdgeSet.Bottom, 6),
+                         // The released iOS Entry is 6pt taller below its text and has a 4pt leading text inset (row 12 pair).
+                         .Padding(new EdgeInsets(0, 4, 6, 0)),
                     ]
                 },
                 Ui.Label($"{key}.unit", unit, 14, color: Ui.TextSecondary),

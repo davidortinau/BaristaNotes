@@ -75,7 +75,10 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
 
     private IEnumerable<Element> Fields()
     {
-        yield return Ui.FieldTile("profile.detail.name", "Name", _draft.Name, "Profile name", text => SetState(() => _draft.Name = text));
+        // A focused field commits its text through Changed when it leaves the screen. Bind to this draft so that
+        // a late commit cannot write into the next draft after Open().
+        var draft = _draft;
+        yield return Ui.FieldTile("profile.detail.name", "Name", _draft.Name, "Profile name", text => SetState(() => draft.Name = text));
         yield return PhotoTile();
         yield return ContextTile();
         if (_error is not null)
@@ -110,6 +113,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
 
     private Element ContextTile()
     {
+        var draft = _draft;
         var count = (_draft.Context ?? "").Length;
         return new VStack("profile.detail.context")
         {
@@ -127,7 +131,7 @@ internal sealed class ProfileDetailScreen(ServiceProvider services, Action<strin
                     PlaceholderColorDark = "#C5BFBB80",
                     MinHeight = 140,
                     HidesBackground = true,
-                    Changed = text => SetState(() => _draft.Context = text),
+                    Changed = text => SetState(() => draft.Context = text),
                 }.Font(Font.Custom(Ui.Regular, 15)).ForegroundStyle(Ui.TextPrimary).Frame(height: 140),
                 Ui.Label("profile.detail.context.count", $"{count}/{ContextLimit}", 11, color: count > ContextLimit ? Ui.Error : Ui.TextSecondary)
                     .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Trailing),

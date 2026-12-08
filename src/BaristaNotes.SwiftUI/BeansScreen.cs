@@ -8,189 +8,146 @@ using Microsoft.SwiftUI.Next.Elements;
 
 namespace BaristaNotes.SwiftUI;
 
-// Beans list with an origin map. A pin tap filters the list; the detail page edits one bean.
-internal sealed class BeansScreen(ServiceProvider services) : Component
+// Beans list with the origin map. Port of Pages/BeanManagementPage.cs and Components/BeanPageChrome.cs.
+internal sealed class BeansScreen(ServiceProvider services, Action<string> navigate, Action<int?> openDetail) : Component
 {
     private readonly ILogger<BeansScreen> _logger = services.GetRequiredService<ILogger<BeansScreen>>();
-    private List<BeanDto>? _beans;
+    private List<BeanDto> _beans = [];
     private BeanOriginMapData? _origins;
     private string _place = "";
-    private string _error = "";
-    private BeanDraft? _draft;
-    private bool _saving;
+    private bool _loading = true;
+    private string? _error;
+    private string _toast = "";
+    private bool _toastShown;
 
-    private const string BackgroundLight = "#D2BCA5";
-    private const string BackgroundDark = "#48362E";
+    public void ShowToast(string message) => SetState(() => { _toast = message; _toastShown = true; });
 
-    protected override Element Body() => new Navigation("beans.navigation")
+    protected override Element Body() => new Toast("beans.toast")
     {
-        Title = "Beans",
-        Children = [new Form("beans.form")
-        {
-            Title = "Beans",
-            BackgroundLight = BackgroundLight,
-            BackgroundDark = BackgroundDark,
-            Children = Rows()
-        }.NavigationTitle("Beans")],
-        Destination = _draft is { } draft ? Detail(draft) : null,
-        Dismissed = _ => _draft = null
-    };
-
-    private Element[] Rows()
-    {
-        if (_beans is null || _origins is null)
-            return [new Text("beans.loading") { Value = _error.Length > 0 ? _error : "Loading beans..." }];
-        var places = _origins.Places;
-        var selected = places.FirstOrDefault(place => place.Id == _place);
-        var visible = selected is null ? _beans : _origins.BeansForPlaces([selected.Id]);
-        var rows = new List<Element>();
-        if (_error.Length > 0)
-            rows.Add(new Text("beans.error") { Value = _error });
-        rows.Add(new Section("beans.origins")
-        {
-            Title = "Origins",
-            Children =
-            [
-                new Map("beans.map")
-                {
-                    Pins = places.Select(place => new MapPin
-                    {
-                        Identifier = place.Id,
-                        Title = $"{place.Label} ({place.Beans.Count})",
-                        Latitude = place.Location.Latitude,
-                        Longitude = place.Location.Longitude
-                    }).ToArray(),
-                    SelectedId = _place,
-                    // The camera is applied again only when this token changes: refit when the pin set changes.
-                    ResetToken = string.Join(",", places.Select(place => place.Id)),
-                    CenterLatitude = Center(places.Select(p => p.Location.Latitude), 15),
-                    CenterLongitude = Center(places.Select(p => p.Location.Longitude), 0),
-                    LatitudeSpan = Span(places.Select(p => p.Location.Latitude), 170),
-                    LongitudeSpan = Span(places.Select(p => p.Location.Longitude), 360),
-                    Height = 260,
-                    AccessibilityText = "Bean origin map",
-                    PinTapped = id => _place = id.Length == 0 || id == _place ? "" : id
-                },
-                new Text("beans.filter") { Value = selected is null
-                    ? $"{_origins.MappedBeans.Count} mapped, {_origins.UnmappedBeans.Count} unmapped. Select a pin to filter."
-                    : $"Origin: {selected.Label} ({visible.Count})" }.Font(Font.Caption),
-                .. selected is null
-                    ? Array.Empty<Element>()
-                    : [new Button("beans.filter.clear") { Title = "Clear filter", SystemImage = "xmark.circle", Action = () => _place = "" }]
-            ]
-        });
-        rows.Add(new Section("beans.list")
-        {
-            Title = selected is null ? "All beans" : "Filtered beans",
-            Children =
-            [
-                new Button("beans.add") { Title = "Add bean", SystemImage = "plus", Action = () => _draft = new BeanDraft() },
-                .. visible.OrderBy(bean => bean.Name, StringComparer.OrdinalIgnoreCase).Select(BeanRow)
-            ]
-        });
-        return rows.ToArray();
-    }
-
-    private Element BeanRow(BeanDto bean) => new Button($"bean.{bean.Id}")
-    {
-        Action = () => _draft = BeanDraft.From(bean),
-        Children = [new VStack($"bean.{bean.Id}.body")
-        {
-            Alignment = HorizontalAlignment.Leading,
-            Spacing = 4,
-            Children =
-            [
-                new Text($"bean.{bean.Id}.name") { Value = bean.Name }.Font(Font.Headline),
-                new Text($"bean.{bean.Id}.subtitle") { Value = string.Join(" / ",
-                    new[] { bean.Roaster, bean.Origin }.Where(value => !string.IsNullOrWhiteSpace(value))) }.Font(Font.Caption)
-            ]
-        }]
-    };
-
-    private Element Detail(BeanDraft draft) => new Form($"bean.detail.{draft.Id?.ToString() ?? "new"}")
-    {
-        BackgroundLight = BackgroundLight,
-        BackgroundDark = BackgroundDark,
+        Message = _toast,
+        IsPresented = _toastShown,
+        Symbol = "checkmark.circle",
+        Dismissed = _ => SetState(() => _toastShown = false),
         Children =
         [
-            new Section("bean.fields")
-            {
-                Children =
-                [
-                    Field("bean.name", "Name", draft.Name, value => draft.Name = value),
-                    Field("bean.roaster", "Roaster", draft.Roaster, value => draft.Roaster = value),
-                    Field("bean.origin", "Origin", draft.Origin, value => draft.Origin = value),
-                    Field("bean.notes", "Notes", draft.Notes, value => draft.Notes = value)
-                ]
-            },
-            new Text("bean.status") { Value = draft.Message },
-            new Button("bean.save") { Title = "Save bean", Action = () => Save(draft) }
-        ]
-    }.NavigationTitle(draft.Id.HasValue ? "Edit bean" : "New bean");
+            Ui.Page("beans.page",
+                Ui.HeaderTile("beans.header", "Beans", _beans.Count == 1 ? "1 bean" : $"{_beans.Count} beans"),
+                Content(),
+                Ui.NavRow("beans.nav",
+                    Ui.NavTile("beans.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
+                    Ui.NavTile("beans.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
+                    Ui.NavTile("beans.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
+                    Ui.NavTile("beans.nav.add", Ui.GlyphAdd, "Add bean", () => openDetail(null), inverted: true))),
+        ],
+    };
 
-    private static Element Field(string key, string title, string value, Action<string> changed) =>
-        new HStack($"{key}.row") { Children =
-        [
-            new Text($"{key}.label") { Value = title },
-            new TextField(key) { Placeholder = title, Value = value, Changed = changed, AccessibilityText = title }
-                .Frame(minHeight: 44)
-        ]};
-
-    public void Load() => Run(async provider =>
-        await provider.GetRequiredService<IBeanService>().GetAllActiveBeansAsync(),
-        beans => { _beans = beans; _origins = new BeanOriginMapData(beans); _error = ""; },
-        error => _error = $"Could not load beans: {error.Message}");
-
-    private void Save(BeanDraft draft)
+    private Element Content()
     {
-        if (_saving)
-            return;
-        if (string.IsNullOrWhiteSpace(draft.Name))
-        {
-            draft.Message = "Enter a bean name.";
-            return;
-        }
-        _saving = true;
-        draft.Message = "Saving...";
-        var copy = draft with { };
-        Run(async provider =>
-        {
-            var beans = provider.GetRequiredService<IBeanService>();
-            if (copy.Id is int id)
-                await beans.UpdateBeanAsync(id, new UpdateBeanDto
-                {
-                    Name = copy.Name.Trim(), Roaster = Optional(copy.Roaster),
-                    Origin = Optional(copy.Origin), Notes = Optional(copy.Notes)
-                });
-            else
-            {
-                var created = await beans.CreateBeanAsync(new CreateBeanDto
-                {
-                    Name = copy.Name.Trim(), Roaster = Optional(copy.Roaster),
-                    Origin = Optional(copy.Origin), Notes = Optional(copy.Notes)
-                });
-                if (!created.Success)
-                    throw new InvalidOperationException(created.ErrorMessage ?? created.Message);
-            }
-            return await beans.GetAllActiveBeansAsync();
-        }, list =>
-        {
-            _saving = false;
-            _beans = list;
-            _origins = new BeanOriginMapData(list);
-            if (_origins.Places.All(place => place.Id != _place))
-                _place = "";
-            if (ReferenceEquals(_draft, draft))
-                _draft = null;
-            _logger.LogInformation("Saved bean {BeanName}", copy.Name);
-        }, error =>
-        {
-            _saving = false;
-            draft.Message = $"Could not save bean: {error.Message}";
-        });
+        if (_loading)
+            return new Progress("beans.loading");
+        if (_error is not null)
+            return Ui.ErrorTile("beans.error", _error).Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
+        if (_beans.Count == 0 || _origins is null)
+            return Ui.EmptyState("beans.empty", "No beans", "Add your favorite coffee beans");
+        var selected = _origins.Places.FirstOrDefault(place => place.Id == _place);
+        var visible = selected is null ? _beans : _origins.BeansForPlaces([selected.Id]);
+        var tiles = new List<Element> { MapTile() };
+        if (selected is not null)
+            tiles.Add(FilterTile(selected.Label, visible.Count));
+        tiles.AddRange(visible.OrderBy(bean => bean.Name, StringComparer.OrdinalIgnoreCase).Select(bean =>
+            Ui.ChevronRow($"beans.row.{bean.Id}", Caption(bean), bean.Name, () => openDetail(bean.Id))));
+        return Ui.TileScroll("beans.list", tiles).Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
     }
 
-    private static string? Optional(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    // Released row caption: roaster in upper case, else origin, else BEAN.
+    private static string Caption(BeanDto bean) =>
+        !string.IsNullOrWhiteSpace(bean.Roaster) ? bean.Roaster.ToUpperInvariant()
+        : !string.IsNullOrWhiteSpace(bean.Origin) ? bean.Origin
+        : "BEAN";
+
+    private Element MapTile()
+    {
+        var places = _origins!.Places;
+        var placeIds = string.Join(",", places.Select(place => place.Id));
+        // Runtime gap: the map does not draw pins again when Pins changes in place. A new key makes a new map view.
+        return new Map($"beans.map.{(uint)placeIds.GetHashCode():x8}")
+        {
+            Pins = places.Select(place => new MapPin
+            {
+                Identifier = place.Id,
+                Title = $"{place.Label} ({place.Beans.Count})",
+                Latitude = place.Location.Latitude,
+                Longitude = place.Location.Longitude
+            }).ToArray(),
+            SelectedId = _place,
+            // The camera is applied again only when this token changes: refit when the pin set changes.
+            ResetToken = placeIds,
+            CenterLatitude = Center(places.Select(p => p.Location.Latitude), 15),
+            CenterLongitude = Center(places.Select(p => p.Location.Longitude), 0),
+            LatitudeSpan = Span(places.Select(p => p.Location.Latitude), 170),
+            LongitudeSpan = Span(places.Select(p => p.Location.Longitude), 360),
+            Height = 260,
+            AccessibilityText = "Bean origin map",
+            PinTapped = id => SetState(() => _place = id.Length == 0 || id == _place ? "" : id)
+        };
+    }
+
+    // Released filter bar: the selected country and an "All beans" button that clears the filter.
+    private Element FilterTile(string label, int count) =>
+        new HStack("beans.filter")
+        {
+            Spacing = 12,
+            Children =
+            [
+                new VStack("beans.filter.text")
+                {
+                    Alignment = HorizontalAlignment.Leading,
+                    Spacing = 2,
+                    Children = [Ui.Caps("beans.filter.label", "Origin"), Ui.Label("beans.filter.country", $"{label} ({count})", 12)]
+                },
+                new Spacer("beans.filter.spacer"),
+                new Button("beans.filter.clear")
+                {
+                    AccessibilityText = "All beans",
+                    Action = () => SetState(() => _place = ""),
+                    Children =
+                    [
+                        Ui.Label("beans.filter.clear.text", "All beans", 14, color: Ui.Surface)
+                            .Padding(new EdgeInsets(10, 14, 10, 14))
+                            .Frame(minHeight: 44)
+                            .Background(Ui.TextPrimary, Shape.RoundedRectangle(8))
+                    ]
+                }.ButtonStyle(PrimitiveButtonStyle.Plain),
+            ]
+        }.Padding(new EdgeInsets(4, 16, 4, 16)).Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface);
+
+    public void Load() => _ = LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        List<BeanDto> beans = _beans;
+        string? error = null;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            var saved = await scope.ServiceProvider.GetRequiredService<IBeanService>().GetAllSavedBeansAsync();
+            beans = saved.Where(bean => bean.IsActive).ToList();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load beans");
+            error = $"Could not load beans: {ex.Message}";
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() => SetState(() =>
+        {
+            _beans = beans;
+            _origins = new BeanOriginMapData(beans);
+            if (_origins.Places.All(place => place.Id != _place))
+                _place = "";
+            _error = error;
+            _loading = false;
+        }));
+    }
 
     private static double Center(IEnumerable<double> values, double fallback)
     {
@@ -202,40 +159,5 @@ internal sealed class BeansScreen(ServiceProvider services) : Component
     {
         var list = values.ToArray();
         return list.Length == 0 ? maximum : Math.Clamp((list.Max() - list.Min()) * 1.6, 30, maximum);
-    }
-
-    private void Run<T>(Func<IServiceProvider, Task<T>> work, Action<T> success, Action<Exception> failure)
-    {
-        _ = ExecuteAsync();
-        async Task ExecuteAsync()
-        {
-            try
-            {
-                await using var scope = services.CreateAsyncScope();
-                var result = await Task.Run(() => work(scope.ServiceProvider)).ConfigureAwait(false);
-                DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => success(result)));
-            }
-            catch (Exception error)
-            {
-                _logger.LogError(error, "Bean operation failed");
-                DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => failure(error)));
-            }
-        }
-    }
-
-    private sealed record BeanDraft
-    {
-        public int? Id { get; init; }
-        public string Name { get; set; } = "";
-        public string Roaster { get; set; } = "";
-        public string Origin { get; set; } = "";
-        public string Notes { get; set; } = "";
-        public string Message { get; set; } = "";
-
-        public static BeanDraft From(BeanDto bean) => new()
-        {
-            Id = bean.Id, Name = bean.Name, Roaster = bean.Roaster ?? "",
-            Origin = bean.Origin ?? "", Notes = bean.Notes ?? ""
-        };
     }
 }

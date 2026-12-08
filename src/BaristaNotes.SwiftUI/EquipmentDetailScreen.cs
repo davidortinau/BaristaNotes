@@ -84,9 +84,12 @@ internal sealed class EquipmentDetailScreen(ServiceProvider services, Action<str
 
     private IEnumerable<Element> Fields()
     {
-        yield return Ui.FieldTile("equipment.detail.name", "Name", _draft.Name, "Equipment name", text => SetState(() => _draft.Name = text));
+        // A focused field commits its text through Changed when it leaves the screen. Bind to this draft so that
+        // a late commit cannot write into the next draft after Open().
+        var draft = _draft;
+        yield return Ui.FieldTile("equipment.detail.name", "Name", _draft.Name, "Equipment name", text => SetState(() => draft.Name = text));
         yield return TypeTile();
-        yield return Ui.NotesTile("equipment.detail.notes", "Notes", _draft.Notes, "Additional details", text => SetState(() => _draft.Notes = text));
+        yield return Ui.NotesTile("equipment.detail.notes", "Notes", _draft.Notes, "Additional details", text => SetState(() => draft.Notes = text));
         if (_error is not null)
             yield return Ui.ErrorTile("equipment.detail.error", _error);
     }

@@ -18,6 +18,8 @@ internal sealed class AppRoot : Component
     private readonly EquipmentDetailScreen _equipmentDetail;
     private readonly ProfilesScreen _profiles;
     private readonly ProfileDetailScreen _profileDetail;
+    private readonly BeanDetailScreen _beanDetail;
+    private readonly BagDetailScreen _bagDetail;
     private string _page = "drink";
     private ThemeMode _theme;
 
@@ -27,7 +29,21 @@ internal sealed class AppRoot : Component
         _activity = new ActivityScreen(services, Navigate, id => { _drink.Open(id); Navigate("drink"); });
         _settings = new SettingsScreen(services, Navigate, mode => SetState(() => _theme = mode));
         _theme = ThemePreference.Read(services.GetRequiredService<IPreferencesStore>());
-        _beans = new BeansScreen(services);
+        _beans = new BeansScreen(services, Navigate, id => { _beanDetail!.Open(id); Navigate("bean-detail"); });
+        _beanDetail = new BeanDetailScreen(services,
+            message =>
+            {
+                Navigate("beans");
+                if (message is not null) _beans.ShowToast(message);
+            },
+            (beanId, beanName, bagId) => { _bagDetail!.Open(beanId, beanName, bagId); Navigate("bag-detail"); },
+            shotId => { _drink.Open(shotId); Navigate("drink"); });
+        _bagDetail = new BagDetailScreen(services, message =>
+        {
+            _beanDetail.Refresh();
+            Navigate("bean-detail");
+            if (message is not null) _beanDetail.ShowToast(message);
+        });
         _equipment = new EquipmentScreen(services, Navigate, id => { _equipmentDetail!.Open(id); Navigate("equipment-detail"); });
         _equipmentDetail = new EquipmentDetailScreen(services, message =>
         {
@@ -85,22 +101,9 @@ internal sealed class AppRoot : Component
         "equipment-detail" => new ComponentHost("equipment-detail.host", _equipmentDetail),
         "profiles" => new ComponentHost("profiles.host", _profiles),
         "profile-detail" => new ComponentHost("profile-detail.host", _profileDetail),
-        "beans" => new VStack("beans.page")
-        {
-            Spacing = 0,
-            Children =
-            [
-                new HStack("beans.bar")
-                {
-                    Children =
-                    [
-                        new Button("beans.close") { Title = "Close", Action = () => Navigate("settings") },
-                        new Spacer("beans.bar.spacer"),
-                    ]
-                }.Padding(new EdgeInsets(4, 16, 4, 16)),
-                new ComponentHost("beans.host", _beans),
-            ]
-        },
+        "beans" => new ComponentHost("beans.host", _beans),
+        "bean-detail" => new ComponentHost("bean-detail.host", _beanDetail),
+        "bag-detail" => new ComponentHost("bag-detail.host", _bagDetail),
         _ => new ComponentHost("drink.host", _drink),
     };
 }

@@ -1,7 +1,9 @@
 using BaristaNotes.Core.Models;
 using BaristaNotes.Core.Models.Enums;
 using BaristaNotes.Core.Services;
+using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.SwiftUI.Next;
 using Microsoft.SwiftUI.Next.Elements;
 
@@ -24,11 +26,17 @@ internal sealed class AppRoot : Component
     private readonly ValueRangeSettingsScreen _ranges;
     private readonly ValueRangeEditorScreen _rangeEditor;
     private readonly GeocoderScreen _geocoder;
+    private readonly DatabaseInitializationService _database;
+    private readonly ILogger<AppRoot> _logger;
     private string _page = "drink";
     private ThemeMode _theme;
+    private bool _databaseReady;
+    private string? _databaseError;
 
     public AppRoot(ServiceProvider services)
     {
+        _database = services.GetRequiredService<DatabaseInitializationService>();
+        _logger = services.GetRequiredService<ILogger<AppRoot>>();
         _drink = new DrinkScreen(services, Navigate, () => _activity!.Load());
         _activity = new ActivityScreen(services, Navigate, id => { _drink.Open(id); Navigate("drink"); });
         _settings = new SettingsScreen(services, Navigate, mode => SetState(() => _theme = mode));
@@ -66,10 +74,40 @@ internal sealed class AppRoot : Component
         });
     }
 
-    public void Start()
+    // Released AppShell.InitializeDatabaseAsync(): no page reads data until the database is ready.
+    public void Start() => _ = InitializeDatabaseAsync();
+
+    private async Task InitializeDatabaseAsync()
     {
-        _drink.Open(null);
-        _activity.Load();
+        string? error = null;
+        try
+        {
+            await _database.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Database initialization failed");
+            error = ex.Message;
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (error is null)
+            {
+                _drink.Open(null);
+                _activity.Load();
+            }
+            SetState(() =>
+            {
+                _databaseReady = error is null;
+                _databaseError = error;
+            });
+        });
+    }
+
+    private void RetryDatabase()
+    {
+        SetState(() => _databaseError = null);
+        Start();
     }
 
     private void Navigate(string page)
@@ -105,8 +143,34 @@ internal sealed class AppRoot : Component
             ThemeMode.Dark => "dark",
             _ => "",
         },
-        Children = [Page()]
+        Children = [_databaseReady ? Page() : InitializationShell()]
     };
+
+    // Released AppShell.RenderInitializationShell().
+    private Element InitializationShell() => new VStack("app.init")
+    {
+        Spacing = 8,
+        Children = _databaseError is null
+            ?
+            [
+                new Progress("app.init.progress"),
+                Ui.Label("app.init.text", "Preparing your data", 16, color: Ui.TextSecondary),
+            ]
+            :
+            [
+                Ui.Label("app.init.title", "Database unavailable", 32, bold: true),
+                Ui.Label("app.init.error", _databaseError, 16, color: Ui.TextSecondary),
+                new Button("app.init.retry")
+                {
+                    Action = RetryDatabase,
+                    Children = [Ui.Label("app.init.retry.text", "Try Again", 16, color: Ui.TextPrimary)
+                        .Padding(new EdgeInsets(10, 24, 10, 24)).Background(Ui.Accent, Shape.RoundedRectangle(8))]
+                }.ButtonStyle(PrimitiveButtonStyle.Plain),
+            ]
+    }
+    .Padding(16)
+    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+    .Background(Ui.Surface);
 
     private Element Page() => _page switch
     {

@@ -128,7 +128,7 @@ internal sealed class BeanDetailScreen(
             _rating is { HasRatings: true } rating
                 ? [Ui.Label("bean.detail.ratings.avg", rating.FormattedAverage, 22, bold: true),
                    Ui.Label("bean.detail.ratings.count", $"{rating.RatedShots} of {rating.TotalShots} shots rated", 14, color: Ui.TextSecondary)]
-                : [Ui.Label("bean.detail.ratings.none", "No ratings yet", 16, color: Ui.TextSecondary)]);
+                : [Ui.Label("bean.detail.ratings.none", "No ratings yet", 16, color: Ui.TextSecondary)], minHeight: 80);
         yield return Section("bean.detail.recipes", "Recipes", null,
             _recipes.Count == 0
                 ? [Ui.Label("bean.detail.recipes.none", "No recipes yet.", 16, color: Ui.TextSecondary),
@@ -148,11 +148,12 @@ internal sealed class BeanDetailScreen(
             yield return Ui.ErrorTile("bean.detail.error", _error);
     }
 
-    private static Element Section(string key, string label, Element? trailing, Element[] content) =>
+    // Released sections: VStack spacing 10, padding 16/14; only Ratings has a minimum height (80).
+    private static Element Section(string key, string label, Element? trailing, Element[] content, double minHeight = 0) =>
         new VStack(key)
         {
             Alignment = HorizontalAlignment.Leading,
-            Spacing = 8,
+            Spacing = 10,
             Children =
             [
                 new HStack($"{key}.head")
@@ -163,7 +164,7 @@ internal sealed class BeanDetailScreen(
             ]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
-        .Frame(maxWidth: double.PositiveInfinity, minHeight: 90, alignment: Alignment.TopLeading)
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: minHeight, alignment: Alignment.TopLeading)
         .Background(Ui.Surface);
 
     // Released MiniActionChip: a small inverted caps button in a section header.

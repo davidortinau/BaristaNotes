@@ -110,7 +110,7 @@ internal static class ShotFilterSheet
             .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
 
     private static Element Empty(string key, string text) =>
-        Ui.Label(key, text, 14, color: TextSecondary).Italic()
+        Ui.SystemItalic(key, text, 14, color: TextSecondary)
             .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
 
     // Released chips have Margin(0,0,8,8), so each group ends with 8pt of space.

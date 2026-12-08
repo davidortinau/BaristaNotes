@@ -41,6 +41,13 @@ internal static class Ui
             .Font(Font.Custom(bold ? SemiBold : Regular, size))
             .ForegroundStyle(color ?? TextPrimary);
 
+    // Released italic labels set no FontFamily, so MAUI uses the system face with the italic trait
+    // (dotnet/maui FontManager.iOS.cs:175-179). Manrope has no italic face.
+    public static Text SystemItalic(string key, string value, double size, Color? color = null) =>
+        new Text(key) { Value = value }
+            .Font(Font.System(size, FontDesign.Default).Italic())
+            .ForegroundStyle(color ?? TextPrimary);
+
     public static Text Caps(string key, string value, double size = 10, double tracking = 2, Color? color = null) =>
         Label(key, value.ToUpperInvariant(), size, bold: true, color: color ?? TextSecondary).Tracking(tracking);
 

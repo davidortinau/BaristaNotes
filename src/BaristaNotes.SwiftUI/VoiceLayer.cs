@@ -170,7 +170,9 @@ internal sealed class VoiceLayer : Component
             body.Add(Ui.Label("voice.transcript", content.Transcript, 16, color: SecondaryText).LineLimit(3)
                 .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading));
         if (!string.IsNullOrEmpty(content.AIResponse))
-            body.Add(Ui.Label("voice.response", content.AIResponse, 15, color: ResponseColor).Italic()
+            // Released draws the response in Arial italic 15 (VoiceOverlay.cs:466-467).
+            body.Add(new Text("voice.response") { Value = content.AIResponse }
+                .Font(Font.Custom("Arial-ItalicMT", 15)).ForegroundStyle(ResponseColor)
                 .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading));
         else if (content.Transcript.Length == 0 && content.IsReady)
             body.Add(Ui.Label("voice.hint", "Say something like \"Log shot 18 in, 36 out, 28 seconds\"", 14, color: HintColor)

@@ -638,7 +638,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             }.Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading));
         }
         if (!string.IsNullOrWhiteSpace(advice.Reasoning))
-            rows.Add(Ui.Label("drink.advice.reasoning", advice.Reasoning, 13, color: textSecondary).Italic(true)
+            rows.Add(Ui.SystemItalic("drink.advice.reasoning", advice.Reasoning, 13, color: textSecondary)
                 .FixedSize(horizontal: false, vertical: true).Padding(EdgeSet.Top, 4));
         var source = new List<Element>();
         if (!string.IsNullOrWhiteSpace(advice.PromptSent))

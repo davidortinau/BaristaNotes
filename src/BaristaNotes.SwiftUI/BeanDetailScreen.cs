@@ -31,7 +31,7 @@ internal sealed class BeanDetailScreen(
     private int _generation;
     private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
+    public void ShowToast(string message) => SetState(() => _toast.Success(message));
 
     public void Open(int? id)
     {
@@ -80,9 +80,7 @@ internal sealed class BeanDetailScreen(
             ToastId = _toast.Id,
             Message = _toast.Message,
             IsPresented = _toast.Shown,
-            Symbol = _toast.Symbol,
-            Duration = _toast.Duration,
-            Edge = "top",
+            Kind = _toast.Kind,
             Dismissed = _toast.DismissFor(SetState),
             Children = [Page(editing, title, body, actions)],
         })

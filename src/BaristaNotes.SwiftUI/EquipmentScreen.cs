@@ -16,15 +16,14 @@ internal sealed class EquipmentScreen(ServiceProvider services, Action<string> n
     private bool _loading = true;
     private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
+    public void ShowToast(string message) => SetState(() => _toast.Success(message));
 
     protected override Element Body() => new AppToast("equipment.toast")
     {
         ToastId = _toast.Id,
         Message = _toast.Message,
         IsPresented = _toast.Shown,
-        Symbol = _toast.Symbol,
-        Duration = _toast.Duration,
+        Kind = _toast.Kind,
         Dismissed = _toast.DismissFor(SetState),
         Children =
         [

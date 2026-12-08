@@ -17,15 +17,14 @@ internal sealed class ProfilesScreen(ServiceProvider services, Action<string> na
     private bool _loading = true;
     private readonly ToastState _toast = new();
 
-    public void ShowToast(string message) => SetState(() => _toast.Show(message, "checkmark.circle", 3));
+    public void ShowToast(string message) => SetState(() => _toast.Success(message));
 
     protected override Element Body() => new AppToast("profiles.toast")
     {
         ToastId = _toast.Id,
         Message = _toast.Message,
         IsPresented = _toast.Shown,
-        Symbol = _toast.Symbol,
-        Duration = _toast.Duration,
+        Kind = _toast.Kind,
         Dismissed = _toast.DismissFor(SetState),
         Children =
         [

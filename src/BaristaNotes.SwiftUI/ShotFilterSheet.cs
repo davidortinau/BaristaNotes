@@ -45,7 +45,7 @@ internal static class ShotFilterSheet
                         }.ButtonStyle(PrimitiveButtonStyle.Plain),
                     ]
                 }
-                .Padding(new EdgeInsets(24, 16, 16, 16)),
+                .Padding(new EdgeInsets(14, 16, 6, 16)),
                 new Scroll("filter.scroll")
                 {
                     Spacing = 16,
@@ -91,10 +91,11 @@ internal static class ShotFilterSheet
                             .Frame(maxWidth: double.PositiveInfinity, minHeight: 52)
                             .Background(Ui.Accent, Shape.RoundedRectangle(24)),
                     ]
-                }.ButtonStyle(PrimitiveButtonStyle.Plain).Padding(new EdgeInsets(8, 24, 8, 24)),
+                }.ButtonStyle(PrimitiveButtonStyle.Plain).Padding(new EdgeInsets(8, 24, 25, 24)),
             ]
         }
         .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+        .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom)
         .Background(Background);
 
     private static void Toggle(List<int> ids, int id)
@@ -112,9 +113,11 @@ internal static class ShotFilterSheet
         Ui.Label(key, text, 14, color: TextSecondary).Italic()
             .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
 
+    // Released chips have Margin(0,0,8,8), so each group ends with 8pt of space.
     // Released chips sit in a wrapping FlexLayout. Next .38 removed Flow, so the app uses its own Layout.
     private static Element Chips(string key, IEnumerable<Element> chips) =>
         new CustomLayout(key) { Layout = new ChipFlowLayout(8), Children = chips.ToArray() }
+            .Padding(EdgeSet.Bottom, 8)
             .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading);
 
     private static Element TextChip(string key, string label, bool selected, Action toggle) =>

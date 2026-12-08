@@ -104,7 +104,7 @@ internal static class Ui
     }
 
     // Released NavTile(): one icon cell in the bottom bar. The inverted cell is the page's primary action.
-    public static Element NavTile(string key, string glyph, string accessibility, Action onTap, bool inverted = false, Color? glyphColor = null) =>
+    public static Element NavTile(string key, string glyph, string accessibility, Action onTap, bool inverted = false, Color? glyphColor = null, bool fillSafeArea = true) =>
         new Button(key)
         {
             AccessibilityText = accessibility,
@@ -114,7 +114,7 @@ internal static class Ui
                 Glyph($"{key}.icon", glyph, NavGlyphSize(glyph), glyphColor ?? (inverted ? Surface : TextPrimary))
                     .Padding(new EdgeInsets(18, 16, 30, 16))
                     .Frame(maxWidth: double.PositiveInfinity, minHeight: 72, maxHeight: double.PositiveInfinity)
-                    .Background(inverted ? TextPrimary : Surface)
+                    .Background((ShapeStyle)(inverted ? TextPrimary : Surface), fillSafeArea ? EdgeSet.All : EdgeSet.None)
                     .ContentShape(Shape.Rectangle)
             ]
         }.ButtonStyle(PrimitiveButtonStyle.Plain);

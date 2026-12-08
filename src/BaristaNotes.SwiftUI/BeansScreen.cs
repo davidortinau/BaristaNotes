@@ -31,34 +31,66 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         Dismissed = _ => SetState(() => _toastShown = false),
         Children =
         [
-            Ui.Page("beans.page",
-                Ui.HeaderTile("beans.header", "Beans", _beans.Count == 1 ? "1 bean" : $"{_beans.Count} beans"),
-                Content(),
-                Ui.NavRow("beans.nav",
-                    Ui.NavTile("beans.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
-                    Ui.NavTile("beans.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
-                    Ui.NavTile("beans.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
-                    Ui.NavTile("beans.nav.add", Ui.GlyphAdd, "Add bean", () => openDetail(null), inverted: true))),
+            // Released iOS Beans page: one scroller (hero map, header, rows) over the bottom row.
+            // The map starts under the status bar and the bottom row reaches the screen bottom.
+            new VStack("beans.page")
+            {
+                Spacing = 1,
+                Children =
+                [
+                    Content().Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Ui.Surface),
+                    Ui.NavRow("beans.nav",
+                        Ui.NavTile("beans.nav.drink", Ui.GlyphCoffee, "New drink", () => navigate("drink.new")),
+                        Ui.NavTile("beans.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
+                        Ui.NavTile("beans.nav.settings", Ui.GlyphSettings, "Settings", () => navigate("settings")),
+                        Ui.NavTile("beans.nav.add", Ui.GlyphAdd, "Add bean", () => openDetail(null), inverted: true)),
+                ]
+            }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
+             .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Vertical),
         ],
     }.ToolbarVisibility(Visibility.Hidden, ToolbarPlacement.NavigationBar);
 
+    private const double HeroHeight = 372;
+
     private Element Content()
     {
+        var tiles = new List<Element>();
+        var ready = !_loading && _error is null && _beans.Count > 0 && _origins is not null;
+        tiles.Add(ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface));
+        tiles.Add(Header());
         if (_loading)
-            return new Progress("beans.loading");
-        if (_error is not null)
-            return Ui.ErrorTile("beans.error", _error).Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
-        if (_beans.Count == 0 || _origins is null)
-            return Ui.EmptyState("beans.empty", "No beans", "Add your favorite coffee beans");
-        var selected = _origins.Places.FirstOrDefault(place => place.Id == _place);
-        var visible = selected is null ? _beans : _origins.BeansForPlaces([selected.Id]);
-        var tiles = new List<Element> { MapTile() };
-        if (selected is not null)
-            tiles.Add(FilterTile(selected.Label, visible.Count));
-        tiles.AddRange(visible.OrderBy(bean => bean.Name, StringComparer.OrdinalIgnoreCase).Select(bean =>
-            Ui.ChevronRow($"beans.row.{bean.Id}", Caption(bean), bean.Name, () => openDetail(bean.Id))));
+            tiles.Add(new Progress("beans.loading").Frame(maxWidth: double.PositiveInfinity, minHeight: 160).Background(Ui.Surface));
+        else if (_error is not null)
+            tiles.Add(Ui.ErrorTile("beans.error", _error));
+        else if (!ready)
+            tiles.Add(Ui.EmptyState("beans.empty", "No beans", "Add your favorite coffee beans").Frame(maxWidth: double.PositiveInfinity).Background(Ui.Surface));
+        else
+        {
+            var selected = _origins!.Places.FirstOrDefault(place => place.Id == _place);
+            var visible = selected is null ? _beans : _origins.BeansForPlaces([selected.Id]);
+            if (selected is not null)
+                tiles.Add(FilterTile(selected.Label, visible.Count));
+            tiles.AddRange(visible.OrderBy(bean => bean.Name, StringComparer.OrdinalIgnoreCase).Select(bean =>
+                Ui.ChevronRow($"beans.row.{bean.Id}", Caption(bean), bean.Name, () => openDetail(bean.Id))));
+        }
         return Ui.TileScroll("beans.list", tiles).Frame(maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
     }
+
+    // Released BeanPageChrome title: caps heading over the count, padding 10/16, spacing 4.
+    private Element Header() =>
+        new VStack("beans.header")
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 4,
+            Children =
+            [
+                Ui.Caps("beans.header.label", "Beans"),
+                Ui.Label("beans.header.title", _beans.Count == 1 ? "1 bean" : $"{_beans.Count} beans", 28, bold: true),
+            ]
+        }
+        .Padding(new EdgeInsets(10, 16, 10, 16))
+        .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
+        .Background(Ui.Surface);
 
     // Released row caption: roaster in upper case, else origin, else BEAN.
     private static string Caption(BeanDto bean) =>
@@ -90,7 +122,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             SelectedId = _place,
             Position = _mapPosition,
             PositionChanged = position => _mapPosition = position,
-            Height = 260,
+            Height = HeroHeight,
             AccessibilityText = "Bean origin map",
             PinTapped = id => SelectPlace(id.Length == 0 || id == _place ? "" : id)
         };

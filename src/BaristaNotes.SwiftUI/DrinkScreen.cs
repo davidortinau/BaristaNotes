@@ -65,11 +65,14 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         var time = d.ActualTime ?? d.ExpectedTime;
         Element Row(string key, Element left, Element right) =>
             new HStack(key) { Spacing = 1, Children = [left, right] }.Frame(maxHeight: double.PositiveInfinity);
+        // Released grid rows are "Auto,*,...": the Method/Bag row takes its content height only.
+        Element AutoRow(string key, Element left, Element right) =>
+            new HStack(key) { Spacing = 1, Children = [left, right] }.FixedSize(horizontal: false, vertical: true);
         static Element Tile(string key, string label, string value, Action tap, string? unit = null, bool inverted = false) =>
             Ui.Tile(key, label, value, tap, unit, inverted, minHeight: 0, clip: key == "drink.rating");
         var rows = new List<Element>
         {
-            Row("drink.r0",
+            AutoRow("drink.r0",
                 Tile("drink.method", "Method", d.BrewMethod.DisplayName(), () => OpenPicker(PickerKind.BrewMethod)),
                 Tile("drink.bag", "Bag", BagName(), () => OpenPicker(PickerKind.Bag))),
             Row("drink.r1",

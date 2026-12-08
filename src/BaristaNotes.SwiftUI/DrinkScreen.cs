@@ -313,13 +313,12 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         }.Padding(new EdgeInsets(8, 12, 8, 12));
 
     // Released picker lists add header and footer spacers of half the list height, so the first and
-    // last rows can scroll to the center (ShotLoggingGridPage.cs:1576-1613).
-    private Element[] Centered(string key, IEnumerable<Element> rows) =>
-    [
-        new Spacer(key + ".head").Frame(height: _listHeight / 2),
-        .. rows,
-        new Spacer(key + ".foot").Frame(height: _listHeight / 2),
-    ];
+    // last rows can scroll to the center. With no selection there are no spacers, so the rows start
+    // at the top (ShotLoggingGridPage.cs:1576-1613; early return at :1580-1583).
+    private Element[] Centered(string key, IEnumerable<Element> rows, bool hasSelection) =>
+        hasSelection
+            ? [new Spacer(key + ".head").Frame(height: _listHeight / 2), .. rows, new Spacer(key + ".foot").Frame(height: _listHeight / 2)]
+            : [.. rows];
 
     private Element MeasureList(Scroll list) => list.OnGeometryChange(size =>
     {
@@ -347,7 +346,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 ScrollTarget = items.FirstOrDefault(i => i.Selected).Key is { } k ? $"picker.row.{k}" : "",
                 ScrollAnchor = "center",
                 ScrollRequest = _scrollRequest,
-                Children = Centered("picker.list", items.Select(i => PickerRow($"picker.row.{i.Key}", i.Display, i.Selected, () => select(i.Key)))),
+                Children = Centered("picker.list", items.Select(i => PickerRow($"picker.row.{i.Key}", i.Display, i.Selected, () => select(i.Key))), items.Any(i => i.Selected)),
             });
         return PickerPage("picker.categorical", PickerHeader(title, ClosePicker, onClear is null ? null : ("Clear", onClear)), body);
     }
@@ -432,7 +431,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 ScrollAnchor = "center",
                 ScrollRequest = _scrollRequest,
                 Children = Centered("picker.values", selection.Values.Select(v => ValueRow($"picker.v.{v:0.##}", format(v), v == selection.DisplayedValue,
-                    () => SetState(() => { selection.Select(v); _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; })))),
+                    () => SetState(() => { selection.Select(v); _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; }))), selection.Values.Contains(selection.DisplayedValue)),
             }));
     }
 
@@ -460,7 +459,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             ScrollTarget = $"{key}.{selected}",
             ScrollAnchor = "center",
             ScrollRequest = _scrollRequest,
-            Children = Centered(key, values.Select(v => ValueRow($"{key}.{v}", v.ToString(), v == selected, () => SetState(() => { pick(v); Stage(); })))),
+            Children = Centered(key, values.Select(v => ValueRow($"{key}.{v}", v.ToString(), v == selected, () => SetState(() => { pick(v); Stage(); }))), values.Contains(selected)),
         });
         return PickerPage("picker.mass",
             PickerHeader(title, ClosePicker, ("Done", () => Commit(() => done(selection.DoneValue)))),
@@ -494,7 +493,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 ScrollRequest = _scrollRequest,
                 Children = Centered("picker.grind.values", selection.Values.Select(v => ValueRow($"picker.g.{v}", $"{v} µm", v == selection.StagedValue,
                     () => SetState(() => { selection.Select(v); _pickerGrind = selection.StagedValue; _pickerChanged = selection.HasChanged; }),
-                    selection.IsPreferred(v)))),
+                    selection.IsPreferred(v))), selection.Values.Contains(selection.StagedValue)),
             }));
     }
 
@@ -529,7 +528,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                         }.Padding(EdgeSet.Vertical, 12).Frame(maxWidth: double.PositiveInfinity).ContentShape(Shape.Rectangle)
                     ]
                 }.ButtonStyle(PrimitiveButtonStyle.Plain);
-            })),
+            }), _draft.AvailableUsers.Any(u => u.Id == selectedId)),
         });
         Element body = _draft.AvailableUsers.Count == 0
             ? Ui.Label("people.empty", "No people. Add a profile from Settings.", 16, color: Ui.TextSecondary)

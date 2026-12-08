@@ -52,6 +52,12 @@ internal static class Program
         services.AddSingleton<NextVoicePlatformActions>();
         services.AddSingleton<IVoicePlatformActions>(p => p.GetRequiredService<NextVoicePlatformActions>());
         services.AddScoped<ISpeechRecognitionService, BaristaNotes.Native.iOS.NativeSpeechRecognitionService>();
+#if DEBUG
+        var transcriptFixture = Environment.GetEnvironmentVariable(BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService.EnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(transcriptFixture))
+            services.AddScoped<ISpeechRecognitionService>(p => new BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService(
+                transcriptFixture, p.GetRequiredService<ILogger<BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService>>()));
+#endif
         services.AddBaristaNotesVoice();
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         var root = new AppRoot(provider);

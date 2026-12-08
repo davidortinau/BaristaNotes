@@ -139,12 +139,12 @@ internal static class Ui
             ]
         }.Padding(EdgeSet.Horizontal, 1).Background(Outline);
 
-    public static Element HeaderTile(string key, string label, string title, double size = 28) =>
+    public static Element HeaderTile(string key, string label, string title, double size = 28, double labelSize = 10) =>
         new VStack(key)
         {
             Alignment = HorizontalAlignment.Leading,
             Spacing = 0,
-            Children = [Caps($"{key}.label", label), Label($"{key}.title", title, size, bold: true).LineLimit(2)]
+            Children = [Caps($"{key}.label", label, labelSize), Label($"{key}.title", title, size, bold: true).LineLimit(2)]
         }
         .Padding(new EdgeInsets(14, 16, 14, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)
@@ -173,7 +173,8 @@ internal static class Ui
         };
 
     // Released AdaptiveTwoLineTile: caps label over a bold line, with a trailing element.
-    public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap, Element? leading = null, double spacing = 8, double minHeight = 80) =>
+    public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap, Element? leading = null, double spacing = 8, double minHeight = 80,
+        double labelSize = 10, double labelTracking = 2) =>
         new Button(key)
         {
             AccessibilityText = $"{label}: {subtitle}",
@@ -190,7 +191,7 @@ internal static class Ui
                         {
                             Alignment = HorizontalAlignment.Leading,
                             Spacing = 0,
-                            Children = [Caps(key + ".label", label).LineLimit(1), Label(key + ".subtitle", subtitle, size, bold: true).LineLimit(1)]
+                            Children = [Caps(key + ".label", label, labelSize, labelTracking).LineLimit(1), Label(key + ".subtitle", subtitle, size, bold: true).LineLimit(1)]
                         },
                         new Spacer(key + ".spacer"),
                         trailing,

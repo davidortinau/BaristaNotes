@@ -63,7 +63,7 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
             Children =
             [
                 Ui.Page("ranges.page",
-                    Ui.HeaderTile("ranges.header", "Value ranges", title),
+                    Ui.HeaderTile("ranges.header", "Value ranges", title, labelSize: 12),
                     Ui.TileScroll("ranges.body", Tiles(), outlineFill: true),
                     Ui.NavRow("ranges.actions", Ui.ActionTile("ranges.back", "BACK", back)))
                     .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom),
@@ -79,7 +79,7 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
             Spacing = 4,
             Children =
             [
-                Ui.Caps("ranges.mode.help.label", "Mode"),
+                Ui.Caps("ranges.mode.help.label", "Mode", 12),
                 Ui.Label("ranges.mode.help.text", _mode == ValueRangeMode.Auto
                     ? "Uses recommended ranges for each drink method."
                     : "Edited methods use custom ranges. Other methods stay automatic.", 14),
@@ -95,8 +95,13 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
                 .Padding(new EdgeInsets(12, 16, 12, 16))
                 .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
                 .Background(Ui.Warning);
+        // The released page keeps an empty warning slot (height 0) in its spacing-1 stack: one more 1pt line.
+        var first = _warning is null;
         foreach (var method in BrewMethodExtensions.All)
-            yield return MethodTile(method);
+        {
+            yield return first ? MethodTile(method).Padding(EdgeSet.Top, 1) : MethodTile(method);
+            first = false;
+        }
         if (_overrideCount > 0)
             yield return new Button("ranges.reset")
             {
@@ -133,6 +138,12 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
     }
 
+    // A tappable released AdaptiveTwoLineTile is an 80pt Border with a 1pt Surface stroke. On iOS its visible
+    // surface is 0.5pt shorter at the top and the bottom, so the divider looks 2pt thick (measured, row 11 pair).
+    internal const double StrokedTileMinHeight = 79;
+
+    internal static Element StrokedTile(Element tile) => tile.Padding(EdgeSet.Vertical, 0.5);
+
     private Element MethodTile(BrewMethod method)
     {
         var effective = _ranges.Resolve(_metric, method);
@@ -154,8 +165,8 @@ internal sealed class ValueRangeSettingsScreen(ServiceProvider services, Action 
             ]
         };
         // In Auto mode the released tile has no tap handler.
-        return Ui.TwoLine(key, method.DisplayName(), DrinkValueRangeFormatting.FormatRange(_metric, effective.Range), 18, trailing,
-            () => { if (custom) edit(_metric, method); });
+        return StrokedTile(Ui.TwoLine(key, method.DisplayName(), DrinkValueRangeFormatting.FormatRange(_metric, effective.Range), 18, trailing,
+            () => { if (custom) edit(_metric, method); }, minHeight: StrokedTileMinHeight, labelSize: 12, labelTracking: 1.5));
     }
 }
 
@@ -206,7 +217,7 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
             Children =
             [
                 Ui.Page("range.editor.page",
-                    Ui.HeaderTile("range.editor.header", $"Custom {metric}", title),
+                    Ui.HeaderTile("range.editor.header", $"Custom {metric}", title, labelSize: 12),
                     Ui.TileScroll("range.editor.body", Tiles(_draft), outlineFill: true),
                     Ui.NavRow("range.editor.actions",
                         Ui.ActionTile("range.editor.cancel", "CANCEL", Cancel),
@@ -224,7 +235,7 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
             Spacing = 8,
             Children =
             [
-                Ui.Caps("range.editor.guide.label", $"Enter values in {draft.EditorUnit.Label}"),
+                Ui.Caps("range.editor.guide.label", $"Enter values in {draft.EditorUnit.Label}", 12),
                 Ui.Label("range.editor.guide.auto", $"Recommended: {DrinkValueRangeFormatting.FormatRange(draft.Metric, draft.Definition.AutoRange)}", 14),
                 Ui.Label("range.editor.guide.hard", $"Allowed: {DrinkValueRangeFormatting.FormatRange(draft.Metric, draft.Definition.HardRange)}", 14, color: Ui.TextSecondary),
             ]
@@ -237,9 +248,12 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
             text => SetState(() => { draft.MaximumText = text; _error = draft.ValidationError; }));
         if (_error is not null)
             yield return Ui.ErrorTile("range.editor.error", _error);
-        yield return Ui.TwoLine("range.editor.recommended", "Use recommended range",
+        var recommended = ValueRangeSettingsScreen.StrokedTile(Ui.TwoLine("range.editor.recommended", "Use recommended range",
             DrinkValueRangeFormatting.FormatRange(draft.Metric, draft.Definition.AutoRange), 18,
-            Ui.Glyph("range.editor.recommended.icon", GlyphRestart, 24, Ui.Accent), UseRecommended);
+            Ui.Glyph("range.editor.recommended.icon", GlyphRestart, 24, Ui.Accent), UseRecommended,
+            minHeight: ValueRangeSettingsScreen.StrokedTileMinHeight, labelSize: 12, labelTracking: 1.5));
+        // The released page keeps an empty error slot (height 0) in its spacing-1 stack: one more 1pt line.
+        yield return _error is null ? recommended.Padding(EdgeSet.Top, 1) : recommended;
     }
 
     private const string GlyphRestart = "\uf053";
@@ -257,7 +271,7 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
                     Spacing = 6,
                     Children =
                     [
-                        Ui.Caps($"{key}.label", label),
+                        Ui.Caps($"{key}.label", label, 12),
                         new TextField($"{key}.input")
                         {
                             Value = value,
@@ -265,7 +279,9 @@ internal sealed class ValueRangeEditorScreen(ServiceProvider services, Action cl
                             PlaceholderColorLight = "#7C706780",
                             PlaceholderColorDark = "#C5BFBB80",
                             Changed = changed,
-                        }.KeyboardType(KeyboardType.DecimalPad).Font(Font.Custom(Ui.SemiBold, 22)).ForegroundStyle(Ui.TextPrimary),
+                        }.KeyboardType(KeyboardType.DecimalPad).Font(Font.Custom(Ui.SemiBold, 22)).ForegroundStyle(Ui.TextPrimary)
+                         // The released iOS Entry is 6pt taller below its text; the tile centers the stack (row 12 pair).
+                         .Padding(EdgeSet.Bottom, 6),
                     ]
                 },
                 Ui.Label($"{key}.unit", unit, 14, color: Ui.TextSecondary),

@@ -83,7 +83,8 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
                     Ui.NavTile("settings.nav.feed", Ui.GlyphFeed, "Activity", () => navigate("activity")),
                     Ui.NavTile("settings.nav.voice", Ui.GlyphMic, "Voice", () => { })),
             ]
-        }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline);
+        }.Padding(EdgeSet.Horizontal, 1).Background(Ui.Outline)
+         .IgnoresSafeArea(SafeAreaRegions.Container, EdgeSet.Bottom);
     }
 
     private static Element Section(string key, string text) =>

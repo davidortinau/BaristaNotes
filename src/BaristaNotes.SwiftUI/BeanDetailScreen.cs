@@ -25,6 +25,8 @@ internal sealed class BeanDetailScreen(
     private bool _loading;
     private bool _saving;
     private bool _confirmDelete;
+    private bool _refreshingRecipes;
+    private string? _recipesError;
     private string? _error;
     private int _generation;
     private readonly ToastState _toast = new();
@@ -42,6 +44,8 @@ internal sealed class BeanDetailScreen(
         _error = null;
         _saving = false;
         _confirmDelete = false;
+        _refreshingRecipes = false;
+        _recipesError = null;
         _loading = id is > 0;
         if (_loading)
             _ = LoadAsync(id!.Value, _generation);
@@ -130,11 +134,7 @@ internal sealed class BeanDetailScreen(
                 ? [Ui.Label("bean.detail.ratings.avg", rating.FormattedAverage, 22, bold: true),
                    Ui.Label("bean.detail.ratings.count", $"{rating.RatedShots} of {rating.TotalShots} shots rated", 14, color: Ui.TextSecondary)]
                 : [Ui.Label("bean.detail.ratings.none", "No ratings yet", 16, color: Ui.TextSecondary)], minHeight: 80);
-        yield return Section("bean.detail.recipes", "Recipes", null,
-            _recipes.Count == 0
-                ? [Ui.Label("bean.detail.recipes.none", "No recipes yet.", 16, color: Ui.TextSecondary),
-                   Ui.Label("bean.detail.recipes.hint", "Recipe lookup is not available in this build.", 13, color: Ui.TextSecondary)]
-                : _recipes.Select(RecipeRow).ToArray());
+        yield return Section("bean.detail.recipes", "Recipes", RecipesAction(), RecipesContent().ToArray());
         yield return Section("bean.detail.bags", "Bags",
             Chip("bean.detail.bags.add", "+ BAG", () => openBag(_draft.BeanId!.Value, _draft.Name, null)),
             _bags.Count == 0
@@ -255,6 +255,80 @@ internal sealed class BeanDetailScreen(
                 .ContentShape(Shape.Rectangle)
             ]
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
+    }
+
+    // Released RecipesSection (BeanDetailPage.cs:736-795): FIND with no recipes, REFRESH otherwise, a spinner while refreshing.
+    private Element RecipesAction() =>
+        _refreshingRecipes
+            ? new Progress("bean.detail.recipes.busy").Frame(width: 20, height: 20)
+            : Chip("bean.detail.recipes.find", _recipes.Count == 0 ? "FIND" : "REFRESH", RefreshRecipes);
+
+    private IEnumerable<Element> RecipesContent()
+    {
+        if (_recipesError is not null)
+            yield return Ui.Label("bean.detail.recipes.error", _recipesError, 13, color: Ui.Error);
+        if (!_refreshingRecipes && _recipes.Count == 0 && _recipesError is null)
+        {
+            yield return new VStack("bean.detail.recipes.empty")
+            {
+                Alignment = HorizontalAlignment.Leading,
+                Spacing = 4,
+                Children =
+                [
+                    Ui.Label("bean.detail.recipes.none", "No recipes yet.", 14),
+                    Ui.Label("bean.detail.recipes.hint", "Tap REFRESH to look up brew guides.", 12, color: Ui.TextSecondary),
+                ]
+            };
+        }
+        foreach (var recipe in _recipes)
+            yield return RecipeRow(recipe);
+    }
+
+    private void RefreshRecipes()
+    {
+        if (_refreshingRecipes || _draft.BeanId is not int id)
+            return;
+        SetState(() => { _refreshingRecipes = true; _recipesError = null; });
+        _ = RefreshRecipesAsync(id, _generation);
+    }
+
+    // Released RefreshRecipesAsync (BeanDetailPage.cs:318-356): shared BeanService sourcing, then an info, success or error toast.
+    private async Task RefreshRecipesAsync(int id, int generation)
+    {
+        IReadOnlyList<RecipeDto>? recipes = null;
+        Exception? failure = null;
+        try
+        {
+            await using var scope = services.CreateAsyncScope();
+            recipes = await scope.ServiceProvider.GetRequiredService<IBeanService>().RefreshRecipesAsync(id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to refresh recipes for bean {BeanId}", id);
+            failure = ex;
+        }
+        DispatchQueue.MainQueue.DispatchAsync(() =>
+        {
+            if (generation != _generation)
+                return;
+            SetState(() =>
+            {
+                _refreshingRecipes = false;
+                if (recipes is not null)
+                {
+                    _recipes = recipes;
+                    if (recipes.Count == 0)
+                        _toast.Info("No recipes found for this bean yet.");
+                    else
+                        _toast.Success($"Refreshed {recipes.Count} recipe(s).");
+                }
+                else
+                {
+                    _recipesError = $"Failed to refresh recipes: {failure?.Message}";
+                    _toast.Error("Recipe refresh failed.");
+                }
+            });
+        });
     }
 
     private static Element RecipeRow(RecipeDto recipe) =>

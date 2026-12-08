@@ -187,7 +187,7 @@ internal sealed class AppRoot : Component
     // VStack(spacing: 0) { page }.frame(maxWidth: .infinity, maxHeight: .infinity).tint(...).preferredColorScheme(...).
     // The VStack keeps one root while the page changes from the init shell to the app.
     protected override Element Body() =>
-        new VStack("app.root") { Spacing = 0, Children = [_databaseReady ? WithVoice(Page()) : InitializationShell()] }
+        new VStack("app.root") { Spacing = 0, Children = [_databaseReady ? WithVoice(WithKeyboardDone(Page())) : InitializationShell()] }
             .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
             .Tint(Color.Dynamic(Color.FromHex("#86543F"), Color.FromHex("#FCEFE1")))
             .PreferredColorScheme(_theme switch
@@ -238,6 +238,26 @@ internal sealed class AppRoot : Component
             .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline),
         ],
     };
+
+    // Released MAUI Entry and Editor put a Done bar button above the keyboard (MauiDoneAccessoryView, added by
+    // EntryHandler.iOS.cs:22 and EditorHandler.iOS.cs:30). Plain SwiftUI: .toolbar { ToolbarItem(placement: .keyboard) }
+    // with a button that resigns the first responder. Known difference: the released Done is at the trailing
+    // edge; Next has no ToolbarItemGroup or ToolbarSpacer, so this single keyboard item is centered.
+    private static Element WithKeyboardDone(Element page) => new Toolbar("app.keyboard")
+    {
+        Children =
+        [
+            page,
+            new ToolbarItem("app.keyboard.done")
+            {
+                Placement = "keyboard",
+                Children = [new Button("app.keyboard.done.button") { Title = "Done", SystemImage = "xmark", Action = DismissKeyboard }],
+            },
+        ],
+    };
+
+    private static void DismissKeyboard() =>
+        UIKit.UIApplication.SharedApplication.SendAction(new ObjCRuntime.Selector("resignFirstResponder"), null, null, null);
 
     // Released VoiceOverlay is a window overlay over every page (Services/VoiceOverlay.cs:14). The voice
     // layer stays in the tree, so its alert and session state survive a page change.

@@ -91,8 +91,10 @@ internal sealed class EquipmentDetailScreen(ServiceProvider services, Action<str
         yield return Ui.FieldTile("equipment.detail.name", "Name", _draft.Name, "Equipment name", text => SetState(() => draft.Name = text));
         yield return TypeTile();
         yield return Ui.NotesTile("equipment.detail.notes", "Notes", _draft.Notes, "Additional details", text => SetState(() => draft.Notes = text));
-        if (_error is not null)
-            yield return Ui.ErrorTile("equipment.detail.error", _error);
+        // Released grid row 3 stays as a zero-height tile without an error; RowSpacing(1) still draws its divider.
+        yield return _error is not null
+            ? Ui.ErrorTile("equipment.detail.error", _error)
+            : new Spacer("equipment.detail.empty3").Frame(height: 0);
     }
 
     private Element TypeTile()
@@ -125,8 +127,15 @@ internal sealed class EquipmentDetailScreen(ServiceProvider services, Action<str
             Children =
             [
                 Ui.Caps("equipment.detail.type.label", "Type"),
-                new HStack("equipment.detail.type.row1") { Spacing = 8, Children = [Chip(0), Chip(1), Chip(2)] },
-                new HStack("equipment.detail.type.row2") { Spacing = 8, Children = [Chip(3), Chip(4), Ui.Label("equipment.detail.type.empty", "", 11).Frame(maxWidth: double.PositiveInfinity, minHeight: 44)] },
+                new VStack("equipment.detail.type.grid")
+                {
+                    Spacing = 8,
+                    Children =
+                    [
+                        new HStack("equipment.detail.type.row1") { Spacing = 8, Children = [Chip(0), Chip(1), Chip(2)] },
+                        new HStack("equipment.detail.type.row2") { Spacing = 8, Children = [Chip(3), Chip(4), Ui.Label("equipment.detail.type.empty", "", 11).Frame(maxWidth: double.PositiveInfinity, minHeight: 44)] },
+                    ]
+                },
             ]
         }.Padding(new EdgeInsets(14, 16, 16, 16)).Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading).Background(Ui.Surface);
     }

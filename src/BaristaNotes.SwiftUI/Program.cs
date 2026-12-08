@@ -26,7 +26,10 @@ internal static class Program
             provider.GetRequiredService<IHttpClientFactory>().CreateClient("origin-geocoder"),
             provider.GetRequiredService<IPreferencesStore>(),
             provider.GetRequiredService<ILogger<BaristaNotes.Core.Services.Origins.NominatimOriginGeocoder>>()));
-        services.AddBaristaNotesCore(Path.Combine(directory, "barista_notes.db"));
+        // Same database name rule as released Hosting/DataAccessExtensions.cs: demo mode never touches real data.
+        // The released demo seeder and demo preferences are not ported.
+        var dbName = BaristaNotes.Services.Agent.AgentApiAddress.IsDemo ? "barista_notes_demo.db" : "barista_notes.db";
+        services.AddBaristaNotesCore(Path.Combine(directory, dbName));
         // The logger factory stays alive for the app lifetime: the Apple Intelligence client keeps it.
         var adviceLogging = LoggerFactory.Create(builder => builder.AddDebug());
         BaristaNotes.Native.iOS.NativeAdviceConfiguration.AddAdvice(services, directory, adviceLogging);

@@ -188,31 +188,44 @@ internal sealed class AppRoot : Component
                 _ => null,
             });
 
-    // Released AppShell.RenderInitializationShell().
-    private Element InitializationShell() => new VStack("app.init")
+    // Released AppShell.RenderInitializationShell(): a "Starting" Shell page on iOS. The error column is
+    // leading-aligned, as wide as its widest line, and the Try Again button fills that width.
+    private Element InitializationShell() => new NavigationStack("app.init.navigation")
     {
-        Spacing = 8,
-        Children = _databaseError is null
-            ?
-            [
-                new Progress("app.init.progress"),
-                Ui.Label("app.init.text", "Preparing your data", 16, color: Ui.TextSecondary),
-            ]
-            :
-            [
-                Ui.Label("app.init.title", "Database unavailable", 32, bold: true),
-                Ui.Label("app.init.error", _databaseError, 16, color: Ui.TextSecondary),
-                new Button("app.init.retry")
-                {
-                    Action = RetryDatabase,
-                    Children = [Ui.Label("app.init.retry.text", "Try Again", 16, color: Ui.TextPrimary)
-                        .Padding(new EdgeInsets(10, 24, 10, 24)).Background(Ui.Accent, Shape.RoundedRectangle(8))]
-                }.ButtonStyle(PrimitiveButtonStyle.Plain),
-            ]
-    }
-    .Padding(16)
-    .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-    .Background(Ui.Surface);
+        Children =
+        [
+            new VStack("app.init")
+            {
+                Spacing = 8,
+                Alignment = _databaseError is null ? HorizontalAlignment.Center : HorizontalAlignment.Leading,
+                Children = _databaseError is null
+                    ?
+                    [
+                        new Progress("app.init.progress"),
+                        Ui.Label("app.init.text", "Preparing your data", 16, color: Ui.TextSecondary),
+                    ]
+                    :
+                    [
+                        Ui.Label("app.init.title", "Database unavailable", 32, bold: true),
+                        Ui.Label("app.init.error", _databaseError, 16, color: Ui.TextSecondary),
+                        new Button("app.init.retry")
+                        {
+                            Action = RetryDatabase,
+                            Children = [Ui.Label("app.init.retry.text", "Try Again", 16, color: Ui.TextPrimary)
+                                .Padding(new EdgeInsets(10, 24, 10, 24))
+                                .Frame(maxWidth: double.PositiveInfinity)
+                                .Background(Ui.Accent, Shape.RoundedRectangle(8))]
+                        }.ButtonStyle(PrimitiveButtonStyle.Plain),
+                    ]
+            }
+            .FixedSize(horizontal: true, vertical: false)
+            .Padding(16)
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
+            .Background(Ui.Surface)
+            .NavigationTitle("Starting")
+            .ToolbarTitleDisplayMode(ToolbarTitleDisplayMode.Inline),
+        ],
+    };
 
     private Element Page() => _page switch
     {

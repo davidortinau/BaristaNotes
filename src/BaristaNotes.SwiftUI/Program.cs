@@ -61,11 +61,12 @@ internal static class Program
         services.AddSingleton<BaristaNotes.Native.iOS.INativePhotoCapture>(p => p.GetRequiredService<BaristaNotes.Native.iOS.NativeCameraCapture>());
         services.AddSingleton<NextVoicePlatformActions>();
         services.AddSingleton<IVoicePlatformActions>(p => p.GetRequiredService<NextVoicePlatformActions>());
-        services.AddScoped<ISpeechRecognitionService, BaristaNotes.Native.iOS.NativeSpeechRecognitionService>();
+        // Released VoiceServiceExtensions.cs:12 registers one speech engine for the app lifetime.
+        services.AddSingleton<ISpeechRecognitionService, BaristaNotes.Native.iOS.NativeSpeechRecognitionService>();
 #if DEBUG
         var transcriptFixture = Environment.GetEnvironmentVariable(BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService.EnvironmentVariable);
         if (!string.IsNullOrWhiteSpace(transcriptFixture))
-            services.AddScoped<ISpeechRecognitionService>(p => new BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService(
+            services.AddSingleton<ISpeechRecognitionService>(p => new BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService(
                 transcriptFixture, p.GetRequiredService<ILogger<BaristaNotes.SwiftUI.Testing.FixtureSpeechRecognitionService>>()));
 #endif
         services.AddBaristaNotesVoice();

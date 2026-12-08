@@ -20,7 +20,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.0-rc.1.26425.128" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-rc.1.26425.128" />
     <!-- DEBUG only: test-fixture log lines reach the simulator console (AddDebug needs an attached debugger). -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0-rc.1.26425.128" Condition="'$(Configuration)' == 'Debug'" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0-rc.1.26425.128" Condition="$(DefineConstants.Contains('DEBUG'))" />
     <PackageReference Include="Microsoft.Maui.Essentials.AI" Version="11.0.0-preview.6.26360.8" />
     <PackageReference Include="Microsoft.SwiftUI.Next" Version="0.2.0-next.20261208.946" />
     <PackageReference Include="Microsoft.SwiftUI.Next.Map" Version="0.2.0-next.20261208.946" />

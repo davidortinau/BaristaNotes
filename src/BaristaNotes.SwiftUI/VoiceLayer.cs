@@ -88,7 +88,7 @@ internal sealed class VoiceLayer : Component
                 });
             _current = session;
             session.Open();
-            _logger.LogInformation("Voice session {SessionId} opened with new scoped engine", session.Id);
+            _logger.LogInformation("Voice session {SessionId} opened with the singleton engine", session.Id);
         }
         catch (Exception error)
         {

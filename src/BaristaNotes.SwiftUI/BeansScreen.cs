@@ -20,7 +20,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     private BeanOriginMapData? _origins;
     // Released BeanManagementPage keeps the selection as an OriginSelection (location keys), not a pin id.
     private OriginSelection? _selection;
-    private MapCameraUpdateContext? _camera;
+    private MapCameraUpdateContext? _cameraContext;
     private IReadOnlyList<OriginCluster> _clusters = [];
     private string _mapPosition = "automatic";
     private bool _loading = true;
@@ -140,7 +140,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         _logger.LogDebug("Map camera {Reason} lat {Latitude} lon {Longitude} distance {Distance} size {Width}x{Height}; groups {Groups}",
             camera.Reason, camera.Camera.CenterCoordinate.Latitude, camera.Camera.CenterCoordinate.Longitude, camera.Camera.Distance, camera.Width, camera.Height,
             string.Join(" | ", clusters.Select(item => item.MarkerLabel)));
-        _camera = camera;
+        _cameraContext = camera;
         if (changed)
             SetState(() => _clusters = clusters);
     }
@@ -149,7 +149,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     {
         // As in the released map, a filter keeps every pin, and each group is one pin at the mean point.
         if (_clusters.Count == 0)
-            _clusters = Cluster(_camera);
+            _clusters = Cluster(_cameraContext);
         return new Map("beans.map")
         {
             Pins = _clusters.Select(cluster => new MapPin
@@ -222,7 +222,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             _origins = new BeanOriginMapData(beans);
             if (_selection is not null && !_selection.LocationKeys.All(key => _origins.Places.Any(place => place.Id == key)))
                 _selection = null;
-            _clusters = Cluster(_camera);
+            _clusters = Cluster(_cameraContext);
             _error = error;
             _loading = false;
         }));

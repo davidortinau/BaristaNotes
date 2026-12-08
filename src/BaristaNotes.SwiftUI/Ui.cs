@@ -10,7 +10,9 @@ internal static class Ui
     public static readonly Color Outline = Color.Dynamic(Color.FromHex("#D7C5B2"), Color.FromHex("#5A463B"));
     public static readonly Color TextPrimary = Color.Dynamic(Color.FromHex("#352B23"), Color.FromHex("#F8F6F4"));
     public static readonly Color TextSecondary = Color.Dynamic(Color.FromHex("#7C7067"), Color.FromHex("#C5BFBB"));
+    public static readonly Color SurfaceVariant = Color.Dynamic(Color.FromHex("#ECDAC4"), Color.FromHex("#7D5A45"));
     public static readonly Color Accent = Color.FromHex("#86543F");
+    public static readonly Color Error = Color.FromHex("#EF5350");
     public static readonly Color Warning = Color.FromHex("#FFA726");
     // Inverted tile: TextPrimary background, Surface text.
     public static readonly Color InvertedBackground = TextPrimary;
@@ -31,6 +33,7 @@ internal static class Ui
     public const string GlyphPerson = "\ue7fd";
     public const string GlyphArrow = "\ue941";
     public const string GlyphChevron = "\ue5cc";
+    public const string GlyphAdd = "\ue145";
 
     public static Text Label(string key, string value, double size, bool bold = false, Color? color = null) =>
         new Text(key) { Value = value }
@@ -100,22 +103,176 @@ internal static class Ui
         return clip ? button.ClipShape(Shape.Rectangle) : button;
     }
 
-    // Released NavTile(): one icon cell in the bottom bar.
-    public static Element NavTile(string key, string glyph, string accessibility, Action onTap) =>
+    // Released NavTile(): one icon cell in the bottom bar. The inverted cell is the page's primary action.
+    public static Element NavTile(string key, string glyph, string accessibility, Action onTap, bool inverted = false) =>
         new Button(key)
         {
             AccessibilityText = accessibility,
             Action = onTap,
             Children =
             [
-                Glyph($"{key}.icon", glyph, 32)
+                Glyph($"{key}.icon", glyph, 32, inverted ? Surface : TextPrimary)
                     .Padding(new EdgeInsets(18, 16, 30, 16))
                     .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
-                    .Background(Surface)
+                    .Background(inverted ? TextPrimary : Surface)
                     .ContentShape(Shape.Rectangle)
             ]
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
 
     public static Element NavRow(string key, params Element[] tiles) =>
         new HStack(key) { Spacing = 1, Children = tiles };
+
+    // Released list and form pages: header tile, body, and bottom row, separated by 1pt Outline lines.
+    public static Element Page(string key, Element header, Element body, Element bottom) =>
+        new VStack(key)
+        {
+            Spacing = 1,
+            Children =
+            [
+                header,
+                body.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity).Background(Surface),
+                bottom,
+            ]
+        }.Padding(EdgeSet.Horizontal, 1).Background(Outline);
+
+    public static Element HeaderTile(string key, string label, string title, double size = 28) =>
+        new VStack(key)
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 0,
+            Children = [Caps($"{key}.label", label), new Spacer($"{key}.spacer"), Label($"{key}.title", title, size, bold: true).LineLimit(2)]
+        }
+        .Padding(new EdgeInsets(14, 16, 14, 16))
+        .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.TopLeading)
+        .FixedSize(horizontal: false, vertical: true)
+        .Background(Surface);
+
+    public static double HeaderTitleSize(string title) => title.Length switch { <= 12 => 28, <= 20 => 22, <= 28 => 18, _ => 16 };
+
+    public static Element EmptyState(string key, string label, string text) =>
+        new VStack(key)
+        {
+            Spacing = 12,
+            Children = [Caps($"{key}.label", label), Label($"{key}.text", text, 16).MultilineTextAlignment(TextAlignment.Center)]
+        }.Padding(32);
+
+    // Scroll with 1pt Outline lines between Surface tiles. The area below the last tile stays Surface,
+    // as the released pages fill it with a Surface spacer row.
+    public static Element TileScroll(string key, IEnumerable<Element> tiles) =>
+        new Scroll(key)
+        {
+            Padding = 0,
+            BackgroundLight = "#FCEFE1",
+            BackgroundDark = "#48362E",
+            Children = [new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() }.Padding(EdgeSet.Bottom, 1).Background(Outline)],
+        };
+
+    // Released AdaptiveTwoLineTile: caps label over a bold line, with a trailing element.
+    public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap) =>
+        new Button(key)
+        {
+            AccessibilityText = $"{label}: {subtitle}",
+            Action = tap,
+            Children =
+            [
+                new HStack(key + ".body")
+                {
+                    Children =
+                    [
+                        new VStack(key + ".text")
+                        {
+                            Alignment = HorizontalAlignment.Leading,
+                            Spacing = 4,
+                            Children = [Caps(key + ".label", label).LineLimit(1), Label(key + ".subtitle", subtitle, size, bold: true).LineLimit(1)]
+                        },
+                        new Spacer(key + ".spacer"),
+                        trailing,
+                    ]
+                }.Padding(new EdgeInsets(14, 16, 14, 16))
+                 .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
+                 .Background(Surface)
+                 .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+
+    public static Element ChevronRow(string key, string label, string subtitle, Action tap, double size = 20) =>
+        TwoLine(key, label, subtitle, size, Glyph(key + ".chevron", GlyphChevron, 24), tap);
+
+    // Released form tiles: a caps label over an input.
+    public static Element FieldTile(string key, string label, string value, string placeholder, Action<string> changed) =>
+        new VStack(key)
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 6,
+            Children =
+            [
+                Caps($"{key}.label", label),
+                new TextField($"{key}.input")
+                {
+                    Value = value,
+                    Placeholder = placeholder,
+                    PlaceholderColorLight = "#7C706780",
+                    PlaceholderColorDark = "#C5BFBB80",
+                    Changed = changed,
+                }.Font(Font.Custom(SemiBold, 22)).ForegroundStyle(TextPrimary),
+            ]
+        }
+        .Padding(new EdgeInsets(14, 16, 14, 16))
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: 100, alignment: Alignment.TopLeading)
+        .Background(Surface);
+
+    public static Element NotesTile(string key, string label, string value, string placeholder, Action<string> changed) =>
+        new VStack(key)
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 6,
+            Children =
+            [
+                Caps($"{key}.label", label),
+                new TextEditor($"{key}.input")
+                {
+                    Value = value,
+                    Placeholder = placeholder,
+                    PlaceholderColorLight = "#7C706780",
+                    PlaceholderColorDark = "#C5BFBB80",
+                    MinHeight = 120,
+                    HidesBackground = true,
+                    Changed = changed,
+                }.Font(Font.Custom(Regular, 16)).ForegroundStyle(TextPrimary),
+            ]
+        }
+        .Padding(new EdgeInsets(14, 16, 14, 16))
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: 160, alignment: Alignment.TopLeading)
+        .Background(Surface);
+
+    public static Element ErrorTile(string key, string message) =>
+        new VStack(key)
+        {
+            Alignment = HorizontalAlignment.Leading,
+            Spacing = 4,
+            Children = [Caps($"{key}.label", "Error", color: Surface.Opacity(0.8)), Label($"{key}.text", message, 16, bold: true, color: Surface)]
+        }
+        .Padding(new EdgeInsets(12, 16, 12, 16))
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: 60, alignment: Alignment.TopLeading)
+        .Background(Error);
+
+    // Released ActionTile(): Cancel / Delete / Save cells in a form's bottom row.
+    public static Element ActionTile(string key, string label, Action onTap, bool inverted = false, bool danger = false)
+    {
+        var background = danger ? Error : inverted ? TextPrimary : Surface;
+        var foreground = danger || inverted ? Surface : TextPrimary;
+        return new Button(key)
+        {
+            AccessibilityText = label,
+            Action = onTap,
+            Children =
+            [
+                Label($"{key}.text", label, 18, bold: true, color: foreground).Tracking(1)
+                    .Padding(new EdgeInsets(18, 8, 30, 8))
+                    .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
+                    .Background(background)
+                    .ContentShape(Shape.Rectangle)
+            ]
+        }.ButtonStyle(PrimitiveButtonStyle.Plain);
+    }
 }

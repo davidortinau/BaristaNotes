@@ -120,35 +120,7 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
         }.ButtonStyle(PrimitiveButtonStyle.Plain);
     }
 
-    private static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap) =>
-        new Button(key)
-        {
-            AccessibilityText = $"{label}: {subtitle}",
-            Action = tap,
-            Children =
-            [
-                new HStack(key + ".body")
-                {
-                    Children =
-                    [
-                        new VStack(key + ".text")
-                        {
-                            Alignment = HorizontalAlignment.Leading,
-                            Spacing = 4,
-                            Children = [Ui.Caps(key + ".label", label).LineLimit(1), Ui.Label(key + ".subtitle", subtitle, size, bold: true).LineLimit(1)]
-                        },
-                        new Spacer(key + ".spacer"),
-                        trailing,
-                    ]
-                }.Padding(new EdgeInsets(14, 16, 14, 16))
-                 .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
-                 .Background(Ui.Surface)
-                 .ContentShape(Shape.Rectangle)
-            ]
-        }.ButtonStyle(PrimitiveButtonStyle.Plain);
-
-    private static Element Manage(string key, string label, string subtitle, Action tap) =>
-        TwoLine(key, label, subtitle, 20, Ui.Glyph(key + ".chevron", Ui.GlyphChevron, 24), tap);
+    private static Element Manage(string key, string label, string subtitle, Action tap) => Ui.ChevronRow(key, label, subtitle, tap);
 
     private Element RangeTile(DrinkValueMetric metric)
     {
@@ -166,7 +138,7 @@ internal sealed class SettingsScreen(ServiceProvider services, Action<string> na
                 Ui.Glyph(key + ".chevron", Ui.GlyphChevron, 24),
             ]
         };
-        return TwoLine(key, DrinkValueRangeFormatting.MetricTitle(metric), subtitle, 18, status, () => navigate($"ranges.{metric}"));
+        return Ui.TwoLine(key, DrinkValueRangeFormatting.MetricTitle(metric), subtitle, 18, status, () => navigate($"ranges.{metric}"));
     }
 
     private void SetTheme(ThemeMode mode)

@@ -14,6 +14,8 @@ internal sealed class AppRoot : Component
     private readonly ActivityScreen _activity;
     private readonly SettingsScreen _settings;
     private readonly BeansScreen _beans;
+    private readonly EquipmentScreen _equipment;
+    private readonly EquipmentDetailScreen _equipmentDetail;
     private string _page = "drink";
     private ThemeMode _theme;
 
@@ -24,6 +26,12 @@ internal sealed class AppRoot : Component
         _settings = new SettingsScreen(services, Navigate, mode => SetState(() => _theme = mode));
         _theme = ThemePreference.Read(services.GetRequiredService<IPreferencesStore>());
         _beans = new BeansScreen(services);
+        _equipment = new EquipmentScreen(services, Navigate, id => { _equipmentDetail!.Open(id); Navigate("equipment-detail"); });
+        _equipmentDetail = new EquipmentDetailScreen(services, message =>
+        {
+            Navigate("equipment");
+            if (message is not null) _equipment.ShowToast(message);
+        });
     }
 
     public void Start()
@@ -42,6 +50,7 @@ internal sealed class AppRoot : Component
         if (page == "activity") _activity.Load();
         if (page == "beans") _beans.Load();
         if (page == "settings") _settings.Load();
+        if (page == "equipment") _equipment.Load();
         SetState(() => _page = page);
     }
 
@@ -63,6 +72,8 @@ internal sealed class AppRoot : Component
     {
         "activity" => new ComponentHost("activity.host", _activity),
         "settings" => new ComponentHost("settings.host", _settings),
+        "equipment" => new ComponentHost("equipment.host", _equipment),
+        "equipment-detail" => new ComponentHost("equipment-detail.host", _equipmentDetail),
         "beans" => new VStack("beans.page")
         {
             Spacing = 0,

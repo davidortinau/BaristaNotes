@@ -177,21 +177,21 @@ internal static class Ui
             [
                 new HStack(key + ".body")
                 {
-                    Spacing = 12,
+                    Spacing = 8,
                     Children =
                     [
                         .. leading is null ? Array.Empty<Element>() : [leading],
                         new VStack(key + ".text")
                         {
                             Alignment = HorizontalAlignment.Leading,
-                            Spacing = 4,
+                            Spacing = 0,
                             Children = [Caps(key + ".label", label).LineLimit(1), Label(key + ".subtitle", subtitle, size, bold: true).LineLimit(1)]
                         },
                         new Spacer(key + ".spacer"),
                         trailing,
                     ]
-                }.Padding(new EdgeInsets(14, 16, 14, 16))
-                 .Frame(maxWidth: double.PositiveInfinity, minHeight: 72)
+                }.Padding(16)
+                 .Frame(maxWidth: double.PositiveInfinity, minHeight: 80)
                  .Background(Surface)
                  .ContentShape(Shape.Rectangle)
             ]

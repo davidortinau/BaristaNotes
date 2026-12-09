@@ -39,6 +39,9 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     private int _openGeneration;
     // Released ScrollToEndAsync: catch-up and poll with new steps, and attach to a new run. Load does not scroll.
     private double _scrollToEnd;
+    // The request value already applied when the page was shown again. A return from a pushed page builds the
+    // Scroll again; released keeps its page and does not scroll then, so only a newer request is sent.
+    private double _scrollShown;
 
     // fresh: a push from Activity or Settings. Released Shell creates a new AgentPage then,
     // so no earlier run stays on screen and a failed load shows the full error, not LOST CONTACT.
@@ -57,7 +60,12 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
                 _stopping = false;
                 _removingCarts = [];
                 _scrollToEnd = 0;
+                _scrollShown = 0;
                 _openGeneration++;
+            }
+            else
+            {
+                _scrollShown = _scrollToEnd;
             }
             _loading = _status is null;
             _error = null;
@@ -66,6 +74,8 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     }
 
     public void Close() => StopWatching();
+
+    private double ScrollToEndRequest => _scrollToEnd > _scrollShown ? _scrollToEnd : 0;
 
     private void OnMain(Action action) => DispatchQueue.MainQueue.DispatchAsync(() => SetState(action));
 
@@ -460,7 +470,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         if (_run is not { } run)
         {
             tiles.Add(AgentUi.TextTile("agent.empty", "No runs yet. Run now to check the roasters you watch.", secondary: true));
-            return AgentUi.ScrollBody("agent.body", tiles, _scrollToEnd);
+            return AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest);
         }
 
         tiles.Add(AgentUi.SectionLabel("agent.ledger.label", $"LEDGER{AgentText.Separator}STARTED {AgentText.Clock(run.StartedAt)}"));
@@ -475,7 +485,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             tiles.AddRange(_proposals.Select(ProposalTile));
         }
 
-        return AgentUi.ScrollBody("agent.body", tiles, _scrollToEnd);
+        return AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest);
     }
 
     private Element ActionButtons()

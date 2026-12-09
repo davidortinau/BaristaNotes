@@ -15,7 +15,9 @@ namespace BaristaNotes.Services.Agent.Testing;
 /// pick cannot reach: an order that arrives while the cart is ready, a price change at BUY
 /// (HTTP 409), and a cart that was removed.
 /// <c>running</c> serves a running run whose ledger grows by one step about every 3 s, so the poll path
-/// (released AgentPage.cs:240) runs. Only this mode honors <c>after</c>.
+/// (released AgentPage.cs:240) runs. <c>attach</c> serves the completed run, then a second, longer completed run
+/// from <c>runs/latest</c> about 6 s after the first ledger GET, so the attach path (released AgentPage.cs:211) runs.
+/// Only <c>running</c> and <c>attach</c> honor <c>after</c>.
 /// </summary>
 public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 {
@@ -27,13 +29,14 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
     /// <summary>Returns the fixture for a known mode; otherwise null.</summary>
     public static AgentFixtureHandler? FromEnvironment() =>
         Environment.GetEnvironmentVariable(EnvironmentVariable) is { } mode
-        && mode is "loaded" or "error" or "ordered" or "stale" or "removed" or "running"
+        && mode is "loaded" or "error" or "ordered" or "stale" or "removed" or "running" or "attach"
             ? new AgentFixtureHandler(mode)
             : null;
 
     const string StaleNote = "The price changed from €17.50 to €19.25 since I picked it. Run the agent again for a fresh pick.";
 
     static readonly Guid RunId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000001");
+    static readonly Guid Run2Id = Guid.Parse("6f1c2a50-0000-4000-8000-000000000003");
     static readonly Guid ProposalId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000002");
     static readonly DateTimeOffset Started = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
 
@@ -42,6 +45,8 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
     static readonly RunInfo Run = new(
         RunId, Started, Started.AddSeconds(42), RunStatus.Completed, Autonomy.PrepareCart, "app",
         "One pick: Wickerline Ethiopia Guji Natural.", RoastersChecked: 2, Skipped: 1, Picks: 1, [ProposalId]);
+
+    static readonly TimeSpan AttachDelay = TimeSpan.FromSeconds(6);
 
     static readonly TimeSpan GrowthInterval = TimeSpan.FromSeconds(3);
 
@@ -70,16 +75,38 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 
     bool GrowthDone => mode == "running" && GrowingLedger(startClock: false).Count == Roasters.Length + 3;
 
-    RunInfo CurrentRun() => mode == "running" && !GrowthDone ? Run with { Status = RunStatus.Running, EndedAt = null } : Run;
+    DateTimeOffset? _attachStart;
+
+    bool Attached => mode == "attach" && _attachStart is { } start && DateTimeOffset.UtcNow - start >= AttachDelay;
+
+    RunInfo Run2 => Run with { Id = Run2Id, StartedAt = Started.AddHours(1), EndedAt = Started.AddHours(1).AddSeconds(42), RoastersChecked = Roasters.Length, Skipped = 0 };
+
+    RunInfo CurrentRun() => mode == "running" && !GrowthDone ? Run with { Status = RunStatus.Running, EndedAt = null }
+        : Attached ? Run2 : Run;
+
+    // attach: the second run has one Checked step per roaster, so its tiles fill more than one screen.
+    IReadOnlyList<LedgerEntry> Run2Ledger()
+    {
+        var all = new List<LedgerEntry> { new(1, Run2Id, 0, Started.AddHours(1), LedgerKind.Started, "Started a run", null, null, null, null, false) };
+        for (var i = 0; i < Roasters.Length; i++)
+            all.Add(new(all.Count + 1, Run2Id, all.Count, Started.AddHours(1).AddSeconds(5 * (i + 1)), LedgerKind.Checked, $"Checked {Roasters[i]}", $"{i + 3} coffees", null, null, null, false));
+        all.Add(new(all.Count + 1, Run2Id, all.Count, Started.AddHours(1).AddSeconds(42), LedgerKind.Completed, "Done", "No pick", null, null, null, false));
+        return all;
+    }
 
     IReadOnlyList<LedgerEntry> LedgerFor(HttpRequestMessage request)
     {
-        if (mode != "running")
+        if (mode == "attach")
+            _attachStart ??= DateTimeOffset.UtcNow;
+        if (mode is not ("running" or "attach"))
             return Ledger();
         var query = request.RequestUri?.Query.TrimStart('?').Split('&') ?? [];
         var after = query.Where(part => part.StartsWith("after=", StringComparison.Ordinal))
             .Select(part => int.TryParse(part["after=".Length..], out var value) ? value : -1).DefaultIfEmpty(-1).First();
-        return GrowingLedger().Where(entry => entry.Seq > after).ToList();
+        var ledger = mode == "attach"
+            ? (request.RequestUri?.AbsolutePath.Contains(Run2Id.ToString(), StringComparison.Ordinal) == true ? Run2Ledger() : Ledger())
+            : GrowingLedger();
+        return ledger.Where(entry => entry.Seq > after).ToList();
     }
 
     ProposalStatus _status = mode == "removed" ? ProposalStatus.CartRemoved : ProposalStatus.Proposed;
@@ -129,6 +156,8 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
             (true, "checkins/latest") => Json(CheckIn, AgentJsonContext.Default.CheckInStatus),
             (true, "proposals") => Json<IReadOnlyList<Proposal>>([CurrentProposal()], AgentJsonContext.Default.IReadOnlyListProposal),
             (true, _) when path == $"runs/{RunId}" => Json(CurrentRun(), AgentJsonContext.Default.RunInfo),
+            (true, _) when path == $"runs/{Run2Id}" && mode == "attach" => Json(Run2, AgentJsonContext.Default.RunInfo),
+            (true, _) when path == $"runs/{Run2Id}/ledger" && mode == "attach" => Json(LedgerFor(request), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
             (true, _) when path == $"runs/{RunId}/ledger" => Json(LedgerFor(request), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
             (true, _) when path == proposalPath => mode == "error"
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)

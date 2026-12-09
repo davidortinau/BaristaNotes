@@ -619,7 +619,8 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         return new Button("agent.skipped")
         {
             AccessibilityText = $"{skipped.Count} skipped. {hint}.",
-            Action = () => SetState(() => _skippedExpanded = !_skippedExpanded),
+            // The restore gap is not needed after the restore; removing it here keeps a collapse from leaving blank extent.
+            Action = () => SetState(() => { _skippedExpanded = !_skippedExpanded; _restoreOffset = 0; }),
             Children =
             [
                 new HStack("agent.skipped.body")

@@ -17,7 +17,9 @@ namespace BaristaNotes.Services.Agent.Testing;
 /// <c>running</c> serves a running run whose ledger grows by one step about every 3 s, so the poll path
 /// (released AgentPage.cs:240) runs. <c>attach</c> serves the completed run, then a second, longer completed run
 /// from <c>runs/latest</c> about 6 s after the first ledger GET, so the attach path (released AgentPage.cs:211) runs.
-/// Only <c>running</c> and <c>attach</c> honor <c>after</c>.
+/// <c>shrink</c> serves a long completed run, then a short completed run from <c>runs/latest</c> about 30 s after the
+/// first ledger GET, so a restored scroll offset meets shorter content on the attach path.
+/// Only <c>running</c>, <c>attach</c> and <c>shrink</c> honor <c>after</c>.
 /// </summary>
 public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 {
@@ -29,7 +31,7 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
     /// <summary>Returns the fixture for a known mode; otherwise null.</summary>
     public static AgentFixtureHandler? FromEnvironment() =>
         Environment.GetEnvironmentVariable(EnvironmentVariable) is { } mode
-        && mode is "loaded" or "error" or "ordered" or "stale" or "removed" or "running" or "attach"
+        && mode is "loaded" or "error" or "ordered" or "stale" or "removed" or "running" or "attach" or "shrink"
             ? new AgentFixtureHandler(mode)
             : null;
 
@@ -47,6 +49,8 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
         "One pick: Wickerline Ethiopia Guji Natural.", RoastersChecked: 2, Skipped: 1, Picks: 1, [ProposalId]);
 
     static readonly TimeSpan AttachDelay = TimeSpan.FromSeconds(6);
+
+    static readonly TimeSpan ShrinkDelay = TimeSpan.FromSeconds(30);
 
     static readonly TimeSpan GrowthInterval = TimeSpan.FromSeconds(3);
 
@@ -77,12 +81,29 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 
     DateTimeOffset? _attachStart;
 
-    bool Attached => mode == "attach" && _attachStart is { } start && DateTimeOffset.UtcNow - start >= AttachDelay;
+    bool Attached => _attachStart is { } start && (mode == "attach" && DateTimeOffset.UtcNow - start >= AttachDelay
+        || mode == "shrink" && DateTimeOffset.UtcNow - start >= ShrinkDelay);
 
     RunInfo Run2 => Run with { Id = Run2Id, StartedAt = Started.AddHours(1), EndedAt = Started.AddHours(1).AddSeconds(42), RoastersChecked = Roasters.Length, Skipped = 0 };
 
     RunInfo CurrentRun() => mode == "running" && !GrowthDone ? Run with { Status = RunStatus.Running, EndedAt = null }
         : Attached ? Run2 : Run;
+
+    // shrink: run 1 checks each roaster three times (more than three screens); run 2 is the short fixed ledger.
+    IReadOnlyList<LedgerEntry> LongLedger()
+    {
+        var all = new List<LedgerEntry> { new(1, RunId, 0, Started, LedgerKind.Started, "Started a run", null, null, null, null, false) };
+        for (var i = 0; i < Roasters.Length * 3; i++)
+            all.Add(new(all.Count + 1, RunId, all.Count, Started.AddSeconds(i + 1), LedgerKind.Checked, $"Checked {Roasters[i % Roasters.Length]}", $"{i + 3} coffees", null, null, null, false));
+        all.Add(new(all.Count + 1, RunId, all.Count, Started.AddSeconds(42), LedgerKind.Completed, "Done", "One pick", null, null, null, false));
+        return all;
+    }
+
+    IReadOnlyList<LedgerEntry> ShortLedger() =>
+    [
+        new(1, Run2Id, 0, Started.AddHours(1), LedgerKind.Started, "Started a run", null, null, null, null, false),
+        new(2, Run2Id, 1, Started.AddHours(1).AddSeconds(42), LedgerKind.Completed, "Done", "No pick", null, null, null, false),
+    ];
 
     // attach: the second run has one Checked step per roaster, so its tiles fill more than one screen.
     IReadOnlyList<LedgerEntry> Run2Ledger()
@@ -96,16 +117,20 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 
     IReadOnlyList<LedgerEntry> LedgerFor(HttpRequestMessage request)
     {
-        if (mode == "attach")
+        if (mode is "attach" or "shrink")
             _attachStart ??= DateTimeOffset.UtcNow;
-        if (mode is not ("running" or "attach"))
+        if (mode is not ("running" or "attach" or "shrink"))
             return Ledger();
+        var run2 = request.RequestUri?.AbsolutePath.Contains(Run2Id.ToString(), StringComparison.Ordinal) == true;
         var query = request.RequestUri?.Query.TrimStart('?').Split('&') ?? [];
         var after = query.Where(part => part.StartsWith("after=", StringComparison.Ordinal))
             .Select(part => int.TryParse(part["after=".Length..], out var value) ? value : -1).DefaultIfEmpty(-1).First();
-        var ledger = mode == "attach"
-            ? (request.RequestUri?.AbsolutePath.Contains(Run2Id.ToString(), StringComparison.Ordinal) == true ? Run2Ledger() : Ledger())
-            : GrowingLedger();
+        var ledger = mode switch
+        {
+            "attach" => run2 ? Run2Ledger() : Ledger(),
+            "shrink" => run2 ? ShortLedger() : LongLedger(),
+            _ => GrowingLedger(),
+        };
         return ledger.Where(entry => entry.Seq > after).ToList();
     }
 
@@ -156,8 +181,8 @@ public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
             (true, "checkins/latest") => Json(CheckIn, AgentJsonContext.Default.CheckInStatus),
             (true, "proposals") => Json<IReadOnlyList<Proposal>>([CurrentProposal()], AgentJsonContext.Default.IReadOnlyListProposal),
             (true, _) when path == $"runs/{RunId}" => Json(CurrentRun(), AgentJsonContext.Default.RunInfo),
-            (true, _) when path == $"runs/{Run2Id}" && mode == "attach" => Json(Run2, AgentJsonContext.Default.RunInfo),
-            (true, _) when path == $"runs/{Run2Id}/ledger" && mode == "attach" => Json(LedgerFor(request), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
+            (true, _) when path == $"runs/{Run2Id}" && mode is "attach" or "shrink" => Json(Run2, AgentJsonContext.Default.RunInfo),
+            (true, _) when path == $"runs/{Run2Id}/ledger" && mode is "attach" or "shrink" => Json(LedgerFor(request), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
             (true, _) when path == $"runs/{RunId}/ledger" => Json(LedgerFor(request), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
             (true, _) when path == proposalPath => mode == "error"
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)

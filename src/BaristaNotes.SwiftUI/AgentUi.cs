@@ -90,7 +90,7 @@ internal static class AgentUi
     // and poll with new steps (:240). Each new value above 0 scrolls, animated, to the bottom of the end spacer
     // (released: ScrollToAsync(0, ContentSize.Height, animated: true) after a 100 ms layout wait).
     // restoreOffset/restoreRequest: a return from a pushed page scrolls, not animated, back to the kept offset.
-    // A scroll-to-end request has priority.
+    // A scroll-to-end request has priority and removes the restore gap, so a shorter ledger leaves no blank extent.
     public static Element ScrollBody(string key, IEnumerable<Element> tiles, double scrollToEndRequest = 0,
         double restoreOffset = 0, double restoreRequest = 0,
         Action<CGRect>? onScrollFrame = null, Action<CGRect>? onContentFrame = null)
@@ -101,7 +101,7 @@ internal static class AgentUi
             scrollTarget: toEnd ? $"{key}.end" : restore ? $"{key}.restore" : "",
             scrollAnchor: toEnd ? "bottom" : "top",
             scrollRequest: toEnd ? scrollToEndRequest : restore ? restoreRequest : 0,
-            scrollAnimated: toEnd, restoreOffset: restoreOffset,
+            scrollAnimated: toEnd, restoreOffset: restore ? restoreOffset : 0,
             onScrollFrame: onScrollFrame, onContentFrame: onContentFrame,
             tiles: tiles.Append(new VStack($"{key}.end").Frame(maxWidth: double.PositiveInfinity, minHeight: 16, maxHeight: 16).Background(Ui.Surface)));
     }

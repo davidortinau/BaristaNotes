@@ -1,0 +1,114 @@
+#if DEBUG
+using System.Net;
+using System.Net.Http.Json;
+using BaristaNotes.Agent.Contracts;
+
+namespace BaristaNotes.Services.Agent.Testing;
+
+/// <summary>
+/// DEBUG-only stand-in for the agent API. It answers in process from fixed
+/// records: no socket, no key, and no model. The released app and the Next head
+/// link this same file, so both apps get the same bytes for the same request.
+/// <c>BN_AGENT_FIXTURE=loaded</c> serves the pick; <c>error</c> fails only
+/// <c>GET proposals/{id}</c> with HTTP 500, so the Proposal route shows its error state.
+/// </summary>
+public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
+{
+    public const string EnvironmentVariable = "BN_AGENT_FIXTURE";
+
+    /// <summary>A reserved host (RFC 2606). The handler is the primary handler, so it is never resolved.</summary>
+    public static readonly Uri BaseAddress = new("http://agent-fixture.invalid/");
+
+    /// <summary>Returns the fixture when the variable is "loaded" or "error"; otherwise null.</summary>
+    public static AgentFixtureHandler? FromEnvironment() =>
+        Environment.GetEnvironmentVariable(EnvironmentVariable) switch
+        {
+            "loaded" => new AgentFixtureHandler(failProposal: false),
+            "error" => new AgentFixtureHandler(failProposal: true),
+            _ => null,
+        };
+
+    static readonly Guid RunId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000001");
+    static readonly Guid ProposalId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000002");
+    static readonly DateTimeOffset Started = new(2026, 12, 7, 9, 0, 0, TimeSpan.Zero);
+
+    static readonly AgentSettings Settings = new(Autonomy.PrepareCart, 60m, "EUR", ["wickerline", "northfold"], 0);
+
+    static readonly RunInfo Run = new(
+        RunId, Started, Started.AddSeconds(42), RunStatus.Completed, Autonomy.PrepareCart, "app",
+        "One pick: Wickerline Ethiopia Guji Natural.", RoastersChecked: 2, Skipped: 1, Picks: 1, [ProposalId]);
+
+    static readonly CheckInStatus CheckIn = new(Started.AddDays(-3), Due: false, []);
+
+    ProposalStatus _status = ProposalStatus.Proposed;
+    string? _note;
+    string? _cartId;
+    string? _checkoutUrl;
+
+    Proposal CurrentProposal() => new(
+        ProposalId, RunId, ForBagId: 1, ForBeanName: "Fixture House Blend",
+        Roaster: "wickerline", RoasterName: "Wickerline Coffee",
+        ProductId: 1001, VariantId: 2001,
+        ProductTitle: "Ethiopia Guji Natural",
+        ProductDetails: "Dried in the cherry on raised beds. Notes of blueberry, jasmine, and dark chocolate. 250 g whole bean.",
+        Price: 17.50m, Shipping: 4.90m, Currency: "EUR",
+        Why: "You rate naturals higher than washed coffees, and your last bag is almost finished. This one is close to the two drinks you liked most.",
+        Evidence:
+        [
+            new Evidence(1, "You liked the fruit in a natural.", "Bright, berry, sweet finish", 4, new DateTime(2026, 12, 1, 8, 30, 0), "Fixture House Blend"),
+            new Evidence(2, "A darker roast was flat for you.", "Flat, bitter", 1, new DateTime(2026, 11, 28, 7, 45, 0), "Fixture House Blend"),
+        ],
+        Unknowns: ["The roast date is not on the shop page."],
+        IsFavoriteReorder: false, BudgetLeft: 42.50m,
+        Status: _status, ActionNote: _note, CartId: _cartId, CheckoutUrl: _checkoutUrl, OrderNumber: null,
+        CreatedAt: Started.AddSeconds(40));
+
+    IReadOnlyList<LedgerEntry> Ledger() =>
+    [
+        new(1, RunId, 0, Started, LedgerKind.Started, "Started a run", null, null, null, null, false),
+        new(2, RunId, 1, Started.AddSeconds(10), LedgerKind.Checked, "Checked Wickerline Coffee", "6 coffees", "wickerline", null, null, false),
+        new(3, RunId, 2, Started.AddSeconds(20), LedgerKind.Skipped, "Skipped Northfold Roasters", "Nothing new", "northfold", null, null, false),
+        new(4, RunId, 3, Started.AddSeconds(40), LedgerKind.Proposed, "Picked Ethiopia Guji Natural", "Wickerline Coffee", "wickerline", ProposalId, null, false),
+        new(5, RunId, 4, Started.AddSeconds(42), LedgerKind.Completed, "Done", "One pick", null, null, null, false),
+    ];
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var path = request.RequestUri?.AbsolutePath.Trim('/') ?? "";
+        var get = request.Method == HttpMethod.Get;
+        var proposalPath = $"proposals/{ProposalId}";
+
+        HttpResponseMessage response = (get, path) switch
+        {
+            (true, "agent/status") => Json(new AgentStatus(Settings, 17.50m, 42.50m, Run, CheckIn, null), AgentJsonContext.Default.AgentStatus),
+            (true, "agent/settings") => Json(Settings, AgentJsonContext.Default.AgentSettings),
+            (true, "runs/latest") => Json(Run, AgentJsonContext.Default.RunInfo),
+            (true, "checkins/latest") => Json(CheckIn, AgentJsonContext.Default.CheckInStatus),
+            (true, "proposals") => Json<IReadOnlyList<Proposal>>([CurrentProposal()], AgentJsonContext.Default.IReadOnlyListProposal),
+            (true, _) when path == $"runs/{RunId}" => Json(Run, AgentJsonContext.Default.RunInfo),
+            (true, _) when path == $"runs/{RunId}/ledger" => Json(Ledger(), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
+            (true, _) when path == proposalPath => failProposal
+                ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                : Json(CurrentProposal(), AgentJsonContext.Default.Proposal),
+            (false, _) when path == $"{proposalPath}/cart" => Act(ProposalStatus.CartReady, "Cart ready. Open it to place the order.", "fixture-cart", "https://example.invalid/cart/fixture-cart"),
+            (false, _) when path == $"{proposalPath}/dismiss" => Act(ProposalStatus.Dismissed, null, null, null),
+            (false, _) when path == $"{proposalPath}/never-roaster" => Act(ProposalStatus.Dismissed, "You will not get picks from Wickerline Coffee again.", null, null),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        };
+        response.RequestMessage = request;
+        return Task.FromResult(response);
+    }
+
+    HttpResponseMessage Act(ProposalStatus status, string? note, string? cartId, string? checkoutUrl)
+    {
+        _status = status;
+        _note = note;
+        _cartId = cartId;
+        _checkoutUrl = checkoutUrl;
+        return Json(CurrentProposal(), AgentJsonContext.Default.Proposal);
+    }
+
+    static HttpResponseMessage Json<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) =>
+        new(HttpStatusCode.OK) { Content = JsonContent.Create(value, type) };
+}
+#endif

@@ -45,13 +45,23 @@ internal static class Program
         BaristaNotes.Native.iOS.NativeAdviceConfiguration.AddAdvice(services, directory, adviceLogging);
         // Same agent client as Hosting/AgentServiceExtensions.cs: no address means IsConnected is false.
         var agentApi = BaristaNotes.Services.Agent.AgentApiAddress.Resolve();
-        services.AddHttpClient<BaristaNotes.Services.Agent.AgentApiClient>(client =>
+#if DEBUG
+        // BN_AGENT_FIXTURE: in-process agent API with fixed records (no network). The released copy links the same file.
+        var agentFixture = BaristaNotes.Services.Agent.Testing.AgentFixtureHandler.FromEnvironment();
+        if (agentFixture is not null)
+            agentApi = BaristaNotes.Services.Agent.Testing.AgentFixtureHandler.BaseAddress;
+#endif
+        var agentClient = services.AddHttpClient<BaristaNotes.Services.Agent.AgentApiClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.Add("X-Requested-By", "BaristaNotes");
             if (agentApi is not null)
                 client.BaseAddress = agentApi.AbsoluteUri.EndsWith('/') ? agentApi : new Uri(agentApi.AbsoluteUri + "/");
         });
+#if DEBUG
+        if (agentFixture is not null)
+            agentClient.ConfigurePrimaryHttpMessageHandler(() => agentFixture);
+#endif
         services.AddSingleton<BaristaNotes.Services.Agent.AgentSnapshotBuilder>();
         // D1-5: the released voice and photo services (VoiceServiceExtensions.cs:11-17, ImageServiceExtensions.cs:11),
         // with the native speech and camera services that the UIKit head uses (NativeServices.cs).

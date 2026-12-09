@@ -70,6 +70,8 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     // status bar region exactly. The background is drawn outside the zero-height frame, so it does not take
     // touches: a drag at y 55 pans the map in both apps, and a drag at y 38 (status bar content) pans neither
     // because the system takes it (measured, cc95bfe L1). Released uses InputTransparent = true for the same result.
+    // The plain SwiftUI form is .allowsHitTesting(false); Microsoft.SwiftUI.Next .946 has no public C# modifier for
+    // it (runtime gap), so the zero-height frame is the app-side equivalent.
     private Element StatusBarTint() =>
         new VStack("beans.tint") { Spacing = 0, AccessibilityHidden = true }
             .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0)

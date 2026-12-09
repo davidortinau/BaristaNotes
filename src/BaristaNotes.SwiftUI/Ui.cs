@@ -1,3 +1,4 @@
+using CoreGraphics;
 using Microsoft.SwiftUI.Next.Elements;
 
 namespace BaristaNotes.SwiftUI;
@@ -175,13 +176,34 @@ internal static class Ui
     // endLine adds a 1pt line after the last tile: the released list rows have a 1pt bottom margin, and the released
     // detail grids end on a zero-height row. The released Agent ScrollBody ends on its spacer with no line: pass false.
     // scrollTarget/scrollRequest: SwiftUI ScrollViewReader scrollTo(target, anchor). A new request scrolls again.
+    // restoreOffset: a value above 0 adds a zero-height `{key}.restore` marker below a gap of that height, for a
+    // scrollTo(marker, anchor: .top) that puts the content back where the user left it. The tiles get the same
+    // negative top padding, so the layout does not change. onScrollFrame/onContentFrame: onGeometryChange(.global)
+    // on the scroller and on the content, so the caller can read the scroll offset.
     public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false, bool endLine = true,
-        string scrollTarget = "", string scrollAnchor = "center", double scrollRequest = 0)
+        string scrollTarget = "", string scrollAnchor = "center", double scrollRequest = 0, bool scrollAnimated = true,
+        double restoreOffset = 0, Action<CGRect>? onScrollFrame = null, Action<CGRect>? onContentFrame = null)
     {
         Element stack = new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() };
         if (endLine)
             stack = stack.Padding(EdgeSet.Bottom, 1);
-        return new Scroll(key)
+        stack = stack.Background(Outline);
+        if (restoreOffset > 0)
+        {
+            stack = new VStack($"{key}.restoring")
+            {
+                Spacing = 0,
+                Children =
+                [
+                    new VStack($"{key}.restore.gap").Frame(maxWidth: double.PositiveInfinity, minHeight: restoreOffset, maxHeight: restoreOffset),
+                    new VStack($"{key}.restore").Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0),
+                    stack.Padding(EdgeSet.Top, -restoreOffset),
+                ],
+            };
+        }
+        if (onContentFrame is not null)
+            stack = stack.OnGeometryChange(CoordinateSpace.Global, onContentFrame);
+        Element scroll = new Scroll(key)
         {
             Padding = 0,
             BackgroundLight = outlineFill ? "#D7C5B2" : "#FCEFE1",
@@ -189,9 +211,10 @@ internal static class Ui
             ScrollTarget = scrollTarget,
             ScrollAnchor = scrollAnchor,
             ScrollRequest = scrollRequest,
-            ScrollAnimated = true,
-            Children = [stack.Background(Outline)],
+            ScrollAnimated = scrollAnimated,
+            Children = [stack],
         };
+        return onScrollFrame is null ? scroll : scroll.OnGeometryChange(CoordinateSpace.Global, onScrollFrame);
     }
 
     // Released AdaptiveTwoLineTile: caps label over a bold line, with a trailing element.

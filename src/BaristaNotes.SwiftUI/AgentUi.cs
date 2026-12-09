@@ -1,3 +1,4 @@
+using CoreGraphics;
 using Microsoft.SwiftUI.Next;
 using Microsoft.SwiftUI.Next.Elements;
 
@@ -88,10 +89,22 @@ internal static class AgentUi
     // scrollToEndRequest: released AgentPage.ScrollToEndAsync (:326-337), called after catch-up (:194), attach (:211)
     // and poll with new steps (:240). Each new value above 0 scrolls, animated, to the bottom of the end spacer
     // (released: ScrollToAsync(0, ContentSize.Height, animated: true) after a 100 ms layout wait).
-    public static Element ScrollBody(string key, IEnumerable<Element> tiles, double scrollToEndRequest = 0) =>
-        Ui.TileScroll(key, outlineFill: true, endLine: false,
-            scrollTarget: scrollToEndRequest > 0 ? $"{key}.end" : "", scrollAnchor: "bottom", scrollRequest: scrollToEndRequest,
+    // restoreOffset/restoreRequest: a return from a pushed page scrolls, not animated, back to the kept offset.
+    // A scroll-to-end request has priority.
+    public static Element ScrollBody(string key, IEnumerable<Element> tiles, double scrollToEndRequest = 0,
+        double restoreOffset = 0, double restoreRequest = 0,
+        Action<CGRect>? onScrollFrame = null, Action<CGRect>? onContentFrame = null)
+    {
+        var toEnd = scrollToEndRequest > 0;
+        var restore = !toEnd && restoreOffset > 0;
+        return Ui.TileScroll(key, outlineFill: true, endLine: false,
+            scrollTarget: toEnd ? $"{key}.end" : restore ? $"{key}.restore" : "",
+            scrollAnchor: toEnd ? "bottom" : "top",
+            scrollRequest: toEnd ? scrollToEndRequest : restore ? restoreRequest : 0,
+            scrollAnimated: toEnd, restoreOffset: restoreOffset,
+            onScrollFrame: onScrollFrame, onContentFrame: onContentFrame,
             tiles: tiles.Append(new VStack($"{key}.end").Frame(maxWidth: double.PositiveInfinity, minHeight: 16, maxHeight: 16).Background(Ui.Surface)));
+    }
 
     public static Element SectionLabel(string key, string text) =>
         Ui.Caps(key, text).LineLimit(1)

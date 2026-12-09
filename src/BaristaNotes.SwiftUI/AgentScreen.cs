@@ -42,6 +42,14 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     // The request value already applied when the page was shown again. A return from a pushed page builds the
     // Scroll again; released keeps its page and does not scroll then, so only a newer request is sent.
     private double _scrollShown;
+    // Released keeps its AgentPage on a push, so Back shows the same scroll position. Next builds the Scroll again,
+    // so the position is read with onGeometryChange (no render), kept at Close, and sent back as a scrollTo
+    // to a marker at that offset. Only a newer scroll-to-end request replaces it.
+    private double _scrollFrameY;
+    private double _contentFrameY;
+    private double _leftOffset;
+    private double _restoreOffset;
+    private double _restoreRequest;
 
     // fresh: a push from Activity or Settings. Released Shell creates a new AgentPage then,
     // so no earlier run stays on screen and a failed load shows the full error, not LOST CONTACT.
@@ -61,11 +69,16 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
                 _removingCarts = [];
                 _scrollToEnd = 0;
                 _scrollShown = 0;
+                _leftOffset = 0;
+                _restoreOffset = 0;
                 _openGeneration++;
             }
             else
             {
                 _scrollShown = _scrollToEnd;
+                _restoreOffset = _leftOffset;
+                if (_restoreOffset > 0)
+                    _restoreRequest++;
             }
             _loading = _status is null;
             _error = null;
@@ -73,7 +86,16 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         _ = LoadAsync();
     }
 
-    public void Close() => StopWatching();
+    public void Close()
+    {
+        _leftOffset = Math.Max(0, Math.Round(_scrollFrameY - _contentFrameY, 1));
+        StopWatching();
+    }
+
+    private Element Body(List<Element> tiles) =>
+        AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest, _restoreOffset, _restoreRequest,
+            frame => _scrollFrameY = frame.Y,
+            frame => _contentFrameY = frame.Y);
 
     private double ScrollToEndRequest => _scrollToEnd > _scrollShown ? _scrollToEnd : 0;
 
@@ -470,7 +492,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         if (_run is not { } run)
         {
             tiles.Add(AgentUi.TextTile("agent.empty", "No runs yet. Run now to check the roasters you watch.", secondary: true));
-            return AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest);
+            return Body(tiles);
         }
 
         tiles.Add(AgentUi.SectionLabel("agent.ledger.label", $"LEDGER{AgentText.Separator}STARTED {AgentText.Clock(run.StartedAt)}"));
@@ -485,7 +507,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             tiles.AddRange(_proposals.Select(ProposalTile));
         }
 
-        return AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest);
+        return Body(tiles);
     }
 
     private Element ActionButtons()

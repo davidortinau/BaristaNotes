@@ -37,6 +37,8 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     private HashSet<long> _removingCarts = [];
     // Changes on each fresh open. Late Stop or cart-removal results from an earlier open are ignored.
     private int _openGeneration;
+    // Released ScrollToEndAsync: catch-up and poll with new steps, and attach to a new run. Load does not scroll.
+    private double _scrollToEnd;
 
     // fresh: a push from Activity or Settings. Released Shell creates a new AgentPage then,
     // so no earlier run stays on screen and a failed load shows the full error, not LOST CONTACT.
@@ -54,6 +56,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
                 _skippedExpanded = false;
                 _stopping = false;
                 _removingCarts = [];
+                _scrollToEnd = 0;
                 _openGeneration++;
             }
             _loading = _status is null;
@@ -184,7 +187,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             return;
         var proposals = await _agentApi.GetProposalsAsync(run.Id, ct);
         var status = await _agentApi.GetStatusAsync(ct);
-        AppendLedger(entries, run, () => { _proposals = proposals.ToList(); _status = status; });
+        AppendLedger(entries, run, () => { _proposals = proposals.ToList(); _status = status; _scrollToEnd++; });
     }
 
     private async Task AttachAsync(RunInfo run, CancellationToken ct)
@@ -199,6 +202,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             _proposals = proposals.ToList();
             _status = status;
             _skippedExpanded = false;
+            _scrollToEnd++;
         });
     }
 
@@ -220,7 +224,13 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
                 IReadOnlyList<Proposal>? proposals = entries.Any(entry => entry.ProposalId is not null)
                     ? await _agentApi.GetProposalsAsync(runId, ct)
                     : null;
-                AppendLedger(entries, run, () => { if (proposals is not null) _proposals = proposals.ToList(); });
+                AppendLedger(entries, run, () =>
+                {
+                    if (proposals is not null)
+                        _proposals = proposals.ToList();
+                    if (entries.Count > 0)
+                        _scrollToEnd++;
+                });
 
                 if (run.Status != RunStatus.Running)
                 {
@@ -450,7 +460,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
         if (_run is not { } run)
         {
             tiles.Add(AgentUi.TextTile("agent.empty", "No runs yet. Run now to check the roasters you watch.", secondary: true));
-            return AgentUi.ScrollBody("agent.body", tiles);
+            return AgentUi.ScrollBody("agent.body", tiles, _scrollToEnd);
         }
 
         tiles.Add(AgentUi.SectionLabel("agent.ledger.label", $"LEDGER{AgentText.Separator}STARTED {AgentText.Clock(run.StartedAt)}"));
@@ -465,7 +475,7 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
             tiles.AddRange(_proposals.Select(ProposalTile));
         }
 
-        return AgentUi.ScrollBody("agent.body", tiles);
+        return AgentUi.ScrollBody("agent.body", tiles, _scrollToEnd);
     }
 
     private Element ActionButtons()

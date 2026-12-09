@@ -174,7 +174,9 @@ internal static class Ui
     // Released CollectionView lists (Equipment, Profiles) use the divider color below the last row: pass outlineFill.
     // endLine adds a 1pt line after the last tile: the released list rows have a 1pt bottom margin, and the released
     // detail grids end on a zero-height row. The released Agent ScrollBody ends on its spacer with no line: pass false.
-    public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false, bool endLine = true)
+    // scrollTarget/scrollRequest: SwiftUI ScrollViewReader scrollTo(target, anchor). A new request scrolls again.
+    public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false, bool endLine = true,
+        string scrollTarget = "", string scrollAnchor = "center", double scrollRequest = 0)
     {
         Element stack = new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() };
         if (endLine)
@@ -184,6 +186,10 @@ internal static class Ui
             Padding = 0,
             BackgroundLight = outlineFill ? "#D7C5B2" : "#FCEFE1",
             BackgroundDark = outlineFill ? "#5A463B" : "#48362E",
+            ScrollTarget = scrollTarget,
+            ScrollAnchor = scrollAnchor,
+            ScrollRequest = scrollRequest,
+            ScrollAnimated = true,
             Children = [stack.Background(Outline)],
         };
     }

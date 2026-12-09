@@ -67,8 +67,9 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     // Released BeanPageChrome.StatusBarTint: a Surface box with the height of the top inset, over the page.
     // Opacity is 0.65 while the hero map shows and 1 after the list scrolls past it (BeanPageChrome.cs:220, :365-366).
     // A zero-height frame at the safe-area top, with a background that ignores the top safe area, fills the
-    // status bar region exactly. Next has no .allowsHitTesting(false), so the strip takes touches (released
-    // InputTransparent = true); the map below the strip is not affected.
+    // status bar region exactly. Known difference: released InputTransparent = true lets a drag in the strip
+    // pan the map. Next has no .allowsHitTesting(false), and a NativeView with UserInteractionEnabled = false
+    // also takes the touch (measured), so a drag that starts in the strip does not pan the map.
     private Element StatusBarTint() =>
         new VStack("beans.tint") { Spacing = 0, AccessibilityHidden = true }
             .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0)
@@ -81,7 +82,16 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     {
         var tiles = new List<Element>();
         var ready = !_loading && _error is null && _beans.Count > 0 && _origins is not null;
-        tiles.Add(ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface));
+        tiles.Add((ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface))
+            // Released switches at offset >= hero height (BeanPageChrome.cs:365-366). The scroller starts at the
+            // screen top, so that is the hero bottom at or above global 0. The map error tile below the hero
+            // does not delay it.
+            .OnGeometryChange(CoordinateSpace.Global, frame =>
+            {
+                var passed = frame.Y + frame.Height <= 0;
+                if (passed != _heroPassed)
+                    SetState(() => _heroPassed = passed);
+            }));
         // Released BeanMapView error row under the map.
         if (ready && _mapError is not null)
             tiles.Add(MapErrorTile(_mapError));
@@ -117,15 +127,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         }
         .Padding(new EdgeInsets(10, 16, 10, 16))
         .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading)
-        .Background(Ui.Surface)
-        // The header follows the hero, so its global top is HeroHeight - offset. At or above 0 the offset
-        // has reached the hero height (released: offset >= _heroHeight).
-        .OnGeometryChange(CoordinateSpace.Global, frame =>
-        {
-            var passed = frame.Y <= 0;
-            if (passed != _heroPassed)
-                SetState(() => _heroPassed = passed);
-        });
+        .Background(Ui.Surface);
 
     // Released row caption: roaster in upper case, else origin, else BEAN.
     private static string Caption(BeanDto bean) =>

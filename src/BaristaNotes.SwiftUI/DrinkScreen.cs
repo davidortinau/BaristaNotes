@@ -32,6 +32,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private bool _fullRange;
     private double _scrollRequest;
     private double _listHeight;
+    private bool _centerPending;
     // People columns center one row when the picker opens and do not follow taps (released
     // ShotLoggingGridPage.cs:1069-1071 centers OnLoaded only; a tap at :1576-1613 does not scroll).
     private int? _peopleCenterBy;
@@ -58,6 +59,23 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         _shotId = shotId;
         _picker = PickerKind.None;
         _ = LoadAsync();
+    }
+
+    /// <summary>
+    /// Released "New drink" goes to the Shell shots tab, which Shell keeps, so a new-drink draft survives
+    /// Settings or Activity and back (SettingsPage.cs:680; ShotLoggingGridPage.cs:420-428). An edit, or a
+    /// screen that is not loaded yet, opens a fresh draft. The temperature unit is read again on return.
+    /// </summary>
+    public void OpenNewOrResume()
+    {
+        if (_shotId.HasValue || _loading || _error.Length > 0)
+        {
+            Open(null);
+            return;
+        }
+        var unit = services.GetRequiredService<IPreferencesService>().GetTemperatureUnit();
+        if (unit != _draft.TempUnit)
+            SetState(() => _draft.TempUnit = unit);
     }
 
     protected override Element Body()
@@ -241,6 +259,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 _ => null,
             };
             _scrollRequest++;
+            _centerPending = true;
         });
     }
 
@@ -332,11 +351,17 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             ? [new Spacer(key + ".head").Frame(height: _listHeight / 2), .. rows, new Spacer(key + ".foot").Frame(height: _listHeight / 2)]
             : [.. rows];
 
+    // Released centers once when the picker opens (ShotLoggingGridPage.cs:1576-1613). Only the first measure
+    // after an open can re-center; later height changes (rotation, Dynamic Type) keep the scroll position.
     private Element MeasureList(Scroll list) => list.OnGeometryChange(size =>
     {
         var height = (double)size.Height;
+        if (height <= 0)
+            return;
+        var first = _centerPending;
+        _centerPending = false;
         if (Math.Abs(height - _listHeight) > 0.5)
-            SetState(() => { _listHeight = height; _scrollRequest++; });
+            SetState(() => { _listHeight = height; if (first) _scrollRequest++; });
     });
 
     private Element PickerPage(string key, params Element[] children) =>

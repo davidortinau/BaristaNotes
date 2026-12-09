@@ -40,7 +40,8 @@ internal sealed class OsmBeanMap : MKMapView
             // device-independent units). MapKit maps one tile pixel to one screen pixel, so on a 3x screen it
             // loads deeper tiles, with more and smaller place labels. A 512 tile size makes MapKit load z2 at
             // the world view, the same level as the released map (measured). The size must be a power of two:
-            // 768 and 1024 put the tiles in the wrong place.
+            // 768 and 1024 put the tiles in the wrong place. Measured on a 3x screen only; on a 2x screen the
+            // level may be one step from the released map (not measured).
             TileSize = new CoreGraphics.CGSize(512, 512),
         }, MKOverlayLevel.AboveLabels);
         var attribution = Attribution();

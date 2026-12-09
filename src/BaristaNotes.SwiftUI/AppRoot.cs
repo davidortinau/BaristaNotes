@@ -144,7 +144,7 @@ internal sealed class AppRoot : Component
     {
         if (page == "drink.new")
         {
-            _drink.Open(null);
+            _drink.OpenNewOrResume();
             page = "drink";
         }
         if (page.StartsWith("ranges.", StringComparison.Ordinal)

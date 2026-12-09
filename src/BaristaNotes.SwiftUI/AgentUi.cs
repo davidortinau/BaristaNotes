@@ -85,7 +85,9 @@ internal static class AgentUi
 
     // Released ScrollBody(): tiles with 1pt lines, then a 16pt Surface spacer.
     // Measured on iOS: the Outline tile stack fills the viewport, so Outline (not Surface) shows below the spacer.
-    // scrollToEndRequest: released AgentPage ScrollToEndAsync. Each new value above 0 scrolls to the end spacer.
+    // scrollToEndRequest: released AgentPage.ScrollToEndAsync (:326-337), called after catch-up (:194), attach (:211)
+    // and poll with new steps (:240). Each new value above 0 scrolls, animated, to the bottom of the end spacer
+    // (released: ScrollToAsync(0, ContentSize.Height, animated: true) after a 100 ms layout wait).
     public static Element ScrollBody(string key, IEnumerable<Element> tiles, double scrollToEndRequest = 0) =>
         Ui.TileScroll(key, outlineFill: true, endLine: false,
             scrollTarget: scrollToEndRequest > 0 ? $"{key}.end" : "", scrollAnchor: "bottom", scrollRequest: scrollToEndRequest,

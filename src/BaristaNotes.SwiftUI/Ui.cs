@@ -188,6 +188,9 @@ internal static class Ui
         if (endLine)
             stack = stack.Padding(EdgeSet.Bottom, 1);
         stack = stack.Background(Outline);
+        // Measured before the restore wrap: the wrap keeps the same top, but its height is at least the gap.
+        if (onContentFrame is not null)
+            stack = stack.OnGeometryChange(CoordinateSpace.Global, onContentFrame);
         if (restoreOffset > 0)
         {
             stack = new VStack($"{key}.restoring")
@@ -201,8 +204,6 @@ internal static class Ui
                 ],
             };
         }
-        if (onContentFrame is not null)
-            stack = stack.OnGeometryChange(CoordinateSpace.Global, onContentFrame);
         Element scroll = new Scroll(key)
         {
             Padding = 0,

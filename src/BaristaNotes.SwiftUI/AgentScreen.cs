@@ -47,6 +47,8 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
     // to a marker at that offset. Only a newer scroll-to-end request replaces it.
     private double _scrollFrameY;
     private double _contentFrameY;
+    private double _scrollHeight;
+    private double _contentHeight;
     private double _leftOffset;
     private double _restoreOffset;
     private double _restoreRequest;
@@ -94,8 +96,27 @@ internal sealed class AgentScreen(ServiceProvider services, Action<string> navig
 
     private Element Body(List<Element> tiles) =>
         AgentUi.ScrollBody("agent.body", tiles, ScrollToEndRequest, _restoreOffset, _restoreRequest,
-            frame => _scrollFrameY = frame.Y,
-            frame => _contentFrameY = frame.Y);
+            frame => { _scrollFrameY = frame.Y; _scrollHeight = frame.Height; ClampRestore(); },
+            frame => { _contentFrameY = frame.Y; _contentHeight = frame.Height; ClampRestore(); });
+
+    // Released UIScrollView clamps a kept offset when its content becomes shorter (a new run or a reload while a page
+    // was pushed). Without this the restore gap keeps the old offset and the shorter ledger sits above the viewport.
+    private void ClampRestore()
+    {
+        if (_restoreOffset <= 0 || ScrollToEndRequest > 0 || _contentHeight <= 0 || _scrollHeight <= 0)
+            return;
+        var max = Math.Max(0, Math.Round(_contentHeight - _scrollHeight, 1));
+        if (_restoreOffset <= max + 0.5)
+            return;
+        OnMain(() =>
+        {
+            if (_restoreOffset <= max + 0.5)
+                return;
+            _restoreOffset = max;
+            if (max > 0)
+                _restoreRequest++;
+        });
+    }
 
     private double ScrollToEndRequest => _scrollToEnd > _scrollShown ? _scrollToEnd : 0;
 

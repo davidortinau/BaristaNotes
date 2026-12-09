@@ -22,6 +22,9 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private readonly ILogger<DrinkScreen> _logger = services.GetRequiredService<ILogger<DrinkScreen>>();
     private readonly IDrinkValueRangeService _ranges = services.GetRequiredService<IDrinkValueRangeService>();
     private DrinkDraft _draft = new();
+    // The new-drink draft while an edit is open. Null when no edit is open.
+    private DrinkDraft? _newDraft;
+    private int _loadGeneration;
     private int? _shotId;
     private bool _loading = true;
     private bool _saving;
@@ -59,6 +62,12 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     {
         Subscribe();
         StopAdvice();
+        // Released edit is a pushed page over the shots tab (ActivityFeedPage.cs:204), so an edit visit
+        // does not replace the new-drink draft. Keep it aside until New drink opens again.
+        if (shotId.HasValue && !_shotId.HasValue && !_loading && _error.Length == 0)
+            _newDraft = _draft;
+        else if (!shotId.HasValue)
+            _newDraft = null;
         _shotId = shotId;
         _picker = PickerKind.None;
         _ = LoadAsync();
@@ -66,20 +75,31 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     /// <summary>
     /// Released "New drink" goes to the Shell shots tab, which Shell keeps, so a new-drink draft survives
-    /// Settings or Activity and back (SettingsPage.cs:680; ShotLoggingGridPage.cs:420-428). An edit, or a
-    /// screen that is not loaded yet, opens a fresh draft. The temperature unit is read again on return.
+    /// Settings or Activity and back (SettingsPage.cs:680; ShotLoggingGridPage.cs:420-428). After an edit,
+    /// the kept new-drink draft comes back. A screen that is not loaded yet opens a fresh draft. The
+    /// temperature unit is read again on return.
     /// </summary>
     public void OpenNewOrResume()
     {
         Subscribe();
-        if (_shotId.HasValue || _loading || _error.Length > 0)
+        if (_shotId.HasValue && _newDraft is not null)
+        {
+            StopAdvice();
+            _loadGeneration++;
+            _shotId = null;
+            _picker = PickerKind.None;
+            _loading = false;
+            _error = "";
+            _draft = _newDraft;
+            _newDraft = null;
+        }
+        else if (_shotId.HasValue || _loading || _error.Length > 0)
         {
             Open(null);
             return;
         }
         var unit = services.GetRequiredService<IPreferencesService>().GetTemperatureUnit();
-        if (unit != _draft.TempUnit)
-            SetState(() => _draft.TempUnit = unit);
+        SetState(() => _draft.TempUnit = unit);
     }
 
     // Released ShotLoggingGridPage.cs:169 and :1789-1829: a data change from Settings, Beans, or voice
@@ -108,17 +128,17 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                     case DataChangeType.BagUpdated:
                         // Bag rows show the bean name, so a bean change also reloads the bags.
                         var bags = await provider.GetRequiredService<IBagService>().GetActiveBagsForShotLoggingAsync();
-                        SetState(() => _draft.AvailableBags = bags);
+                        SetState(() => { _draft.AvailableBags = bags; if (_newDraft is not null) _newDraft.AvailableBags = bags; });
                         break;
                     case DataChangeType.EquipmentCreated:
                     case DataChangeType.EquipmentUpdated:
                         var equipment = (await provider.GetRequiredService<IEquipmentService>().GetAllActiveEquipmentAsync()).ToList();
-                        SetState(() => _draft.AvailableEquipment = equipment);
+                        SetState(() => { _draft.AvailableEquipment = equipment; if (_newDraft is not null) _newDraft.AvailableEquipment = equipment; });
                         break;
                     case DataChangeType.ProfileCreated:
                     case DataChangeType.ProfileUpdated:
                         var users = await provider.GetRequiredService<IUserProfileService>().GetAllProfilesAsync();
-                        SetState(() => _draft.AvailableUsers = users);
+                        SetState(() => { _draft.AvailableUsers = users; if (_newDraft is not null) _newDraft.AvailableUsers = users; });
                         break;
                 }
             }
@@ -822,10 +842,13 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     public Task LoadAsync() => ExecuteAsync(async provider =>
     {
         var workflow = provider.GetRequiredService<DrinkWorkflow>();
+        var generation = ++_loadGeneration;
         var loaded = await workflow.LoadAsync(_shotId);
         var draft = new DrinkDraft();
         workflow.ApplyLoadedData(draft, loaded);
-        _draft = draft;
+        // A New drink tap during an edit load restores the kept draft; the late edit load must not replace it.
+        if (generation == _loadGeneration)
+            _draft = draft;
     });
 
     private Task SaveAsync() => ExecuteAsync(async provider =>

@@ -1,4 +1,5 @@
 using BaristaNotes.Agent.Contracts;
+using BaristaNotes.Core.Models.Enums;
 using BaristaNotes.Services.Agent;
 using CoreFoundation;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,8 +72,13 @@ internal sealed class CheckInScreen(ServiceProvider services, Action<string> nav
         {
             await using var scope = services.CreateAsyncScope();
             var bagService = scope.ServiceProvider.GetRequiredService<IBagService>();
+            var notifier = services.GetRequiredService<IDataChangeNotifier>();
             foreach (var bagId in finished)
+            {
                 await bagService.MarkBagCompleteAsync(bagId);
+                // Released CheckInPage.cs:99.
+                notifier.NotifyDataChanged(DataChangeType.BagUpdated, bagId);
+            }
         }
         catch (Exception ex)
         {

@@ -283,7 +283,9 @@ internal sealed class ProposalScreen(ServiceProvider services, Action<string> na
                     Spacing = 4,
                     Children =
                     [
-                        Ui.Caps($"{key}.heading", heading.ToUpperInvariant()).LineLimit(1),
+                        // Released UILabel counts the kern after the last glyph when it fits the line;
+                        // SwiftUI tracking does not. Reserve the 2 pt so truncation matches (4bc6d4e0 probe-g10).
+                        Ui.Caps($"{key}.heading", heading.ToUpperInvariant()).LineLimit(1).Padding(EdgeSet.Trailing, 2),
                         Ui.Label($"{key}.quote", quote, 16, bold: true),
                         Ui.Label($"{key}.point", evidence.Point, 13, color: Ui.TextSecondary),
                     ]

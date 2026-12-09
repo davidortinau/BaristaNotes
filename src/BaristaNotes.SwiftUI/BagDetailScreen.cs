@@ -1,3 +1,4 @@
+using BaristaNotes.Core.Models.Enums;
 using BaristaNotes.Core.Services;
 using BaristaNotes.Core.Services.DTOs;
 using BaristaNotes.Core.Services.Workflows;
@@ -218,6 +219,8 @@ internal sealed class BagDetailScreen(ServiceProvider services, Action<string?> 
                 await bags.MarkBagCompleteAsync(id);
             else
                 await bags.ReactivateBagAsync(id);
+            // Released BagDetailPage.cs:178: the drink Bag picker reloads with no restart.
+            services.GetRequiredService<IDataChangeNotifier>().NotifyDataChanged(DataChangeType.BagUpdated, id);
         }
         catch (Exception ex)
         {

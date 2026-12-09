@@ -82,19 +82,16 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     {
         var tiles = new List<Element>();
         var ready = !_loading && _error is null && _beans.Count > 0 && _origins is not null;
-        tiles.Add((ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface))
+        tiles.Add((ready ? Hero() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface))
             // Released switches at offset >= hero height (BeanPageChrome.cs:365-366). The scroller starts at the
-            // screen top, so that is the hero bottom at or above global 0. The map error tile below the hero
-            // does not delay it.
+            // screen top, so that is the hero bottom at or above global 0. The map error row is inside the
+            // hero, so it does not change the hero height.
             .OnGeometryChange(CoordinateSpace.Global, frame =>
             {
                 var passed = frame.Y + frame.Height <= 0;
                 if (passed != _heroPassed)
                     SetState(() => _heroPassed = passed);
             }));
-        // Released BeanMapView error row under the map.
-        if (ready && _mapError is not null)
-            tiles.Add(MapErrorTile(_mapError));
         tiles.Add(Header());
         if (_loading)
             tiles.Add(new Progress("beans.loading").Frame(maxWidth: double.PositiveInfinity, minHeight: 160).Background(Ui.Surface));
@@ -168,33 +165,52 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         {
             View = _map,
             AccessibilityText = "Bean origin map",
-        }.Frame(maxWidth: double.PositiveInfinity, minHeight: HeroHeight, maxHeight: HeroHeight);
+        }.Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity);
     }
 
-    // Released BeanMapView error row: the message and a "Retry map" button (BeanMapView.cs:66-74, :434-452).
-    private Element MapErrorTile(string message) =>
+    // Released BeanMapView _surface: the map in a star row and the error row in an auto row, inside the
+    // fixed hero height (BeanMapView.cs:66-79, BeanPageChrome.cs:138).
+    private Element Hero() =>
+        new VStack("beans.hero.map")
+        {
+            Spacing = 0,
+            Children = _mapError is null ? [MapTile()] : [MapTile(), MapErrorRow(_mapError)]
+        }
+        .Frame(maxWidth: double.PositiveInfinity, minHeight: HeroHeight, maxHeight: HeroHeight)
+        .Background(Ui.Surface);
+
+    // Released error row: 12 pt regular TextPrimary message in a star column, and a "Retry map" button
+    // (ManropeSemibold 14, padding 12/6, margin 4/0, min height 44) in an auto column, all on Surface
+    // (BeanMapView.cs:31, :66-74, :96-106, :558-567).
+    private Element MapErrorRow(string message) =>
         new HStack("beans.map.error")
         {
-            Spacing = 12,
+            // The released message Label fills its grid cell, so its text sits at the row top, not centered.
+            Alignment = VerticalAlignment.Top,
+            Spacing = 0,
             Children =
             [
-                Ui.ErrorTile("beans.map.error.message", message),
+                Ui.Label("beans.map.error.message", message, 12, color: Ui.TextPrimary)
+                    .Frame(maxWidth: double.PositiveInfinity, alignment: Alignment.Leading),
                 new Button("beans.map.retry")
                 {
                     AccessibilityText = "Retry map",
                     Action = RetryMap,
                     Children =
                     [
-                        Ui.Label("beans.map.retry.text", "Retry map", 14, bold: true, color: Ui.Surface)
-                            .Padding(EdgeSet.Horizontal, 12)
+                        Ui.Label("beans.map.retry.text", "Retry map", 14, bold: true, color: Ui.TextPrimary)
+                            .Padding(new EdgeInsets(6, 12, 6, 12))
                             .Frame(minHeight: 44)
+                            .Background(Ui.Surface)
                             .ContentShape(Shape.Rectangle)
                     ]
-                }.ButtonStyle(PrimitiveButtonStyle.Plain),
+                }.ButtonStyle(PrimitiveButtonStyle.Plain)
+                .Padding(EdgeSet.Horizontal, 4),
             ]
         }
-        .Padding(EdgeSet.Trailing, 12)
-        .Background(Ui.Error);
+        .Padding(EdgeSet.Horizontal, 12)
+        .Frame(maxWidth: double.PositiveInfinity)
+        .Background(Ui.Surface);
 
     private void RetryMap()
     {

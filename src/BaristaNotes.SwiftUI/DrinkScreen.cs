@@ -32,6 +32,10 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private bool _fullRange;
     private double _scrollRequest;
     private double _listHeight;
+    // People columns center one row when the picker opens and do not follow taps (released
+    // ShotLoggingGridPage.cs:1069-1071 centers OnLoaded only; a tap at :1576-1613 does not scroll).
+    private int? _peopleCenterBy;
+    private int? _peopleCenterFor;
     private readonly ToastState _toast = new();
     private PhotoLayer? _photoLayer;
     private PhotoLayer Photo => _photoLayer ??= new PhotoLayer(services, () => true, Leave);
@@ -221,6 +225,8 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         SetState(() =>
         {
             _picker = kind;
+            _peopleCenterBy = PeopleCenter(_draft.SelectedMaker?.Id);
+            _peopleCenterFor = PeopleCenter(_draft.SelectedRecipient?.Id);
             _pickerChanged = false;
             _fullRange = false;
             _pickerGrind = null;
@@ -237,6 +243,10 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
             _scrollRequest++;
         });
     }
+
+    // Released Math.Max(0, FindIndex(...)): a missing or unknown id centers row 0.
+    private int? PeopleCenter(int? selectedId) =>
+        _draft.AvailableUsers.Any(u => u.Id == selectedId) ? selectedId : _draft.AvailableUsers.FirstOrDefault()?.Id;
 
     private bool Fahrenheit => _draft.TempUnit == TemperatureUnit.Fahrenheit;
 
@@ -501,12 +511,12 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     private Element People()
     {
-        Element Column(string key, int? selectedId, Action<UserProfileDto> pick) => MeasureList(new Scroll(key)
+        Element Column(string key, int? selectedId, int? centerId, Action<UserProfileDto> pick) => MeasureList(new Scroll(key)
         {
             Padding = 0,
             Spacing = 0,
             Lazy = true,
-            ScrollTarget = (selectedId ?? _draft.AvailableUsers.FirstOrDefault()?.Id) is int id ? $"{key}.{id}" : "",
+            ScrollTarget = centerId is int id ? $"{key}.{id}" : "",
             ScrollAnchor = "center",
             ScrollRequest = _scrollRequest,
             Children = Centered(key, _draft.AvailableUsers.Select(u =>
@@ -540,9 +550,9 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 Spacing = 0,
                 Children =
                 [
-                    Column("people.by", _draft.SelectedMaker?.Id, u => _draft.SelectedMaker = u),
+                    Column("people.by", _draft.SelectedMaker?.Id, _peopleCenterBy, u => _draft.SelectedMaker = u),
                     new Divider("people.divider"),
-                    Column("people.for", _draft.SelectedRecipient?.Id, u => _draft.SelectedRecipient = u),
+                    Column("people.for", _draft.SelectedRecipient?.Id, _peopleCenterFor, u => _draft.SelectedRecipient = u),
                 ]
             }.Frame(maxHeight: double.PositiveInfinity);
         return PickerPage("picker.people",

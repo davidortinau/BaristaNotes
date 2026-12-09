@@ -63,8 +63,8 @@ internal static class AppPopup
         return new CustomLayout(key) { Layout = AppOverlayLayout.Instance, Children = [host, scrim, layer] };
     }
 
-    /// <summary>The card: a centered title, an optional close button at the trailing edge, then the content.</summary>
-    /// <summary>The released ActionModalPopup card (photo intent).</summary>
+    /// <summary>The released ActionModalPopup card (photo intent): a centered title, an optional close button at the
+    /// trailing edge, then the content.</summary>
     public static Element Card(string key, string title, Action? close, double spacing, params Element[] content) =>
         Card(key, title, ModalTitleSize, ModalRadius, close, spacing, titleInset: 0, content);
 

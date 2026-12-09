@@ -32,7 +32,9 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     private bool _fullRange;
     private double _scrollRequest;
     private double _listHeight;
-    private bool _centerPending;
+    // Lists that measured since the picker opened. Each list centers on its own first measure.
+    private readonly HashSet<string> _measuredLists = [];
+    private bool _subscribed;
     // People columns center one row when the picker opens and do not follow taps (released
     // ShotLoggingGridPage.cs:1069-1071 centers OnLoaded only; a tap at :1576-1613 does not scroll).
     private int? _peopleCenterBy;
@@ -55,6 +57,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     public void Open(int? shotId)
     {
+        Subscribe();
         StopAdvice();
         _shotId = shotId;
         _picker = PickerKind.None;
@@ -68,6 +71,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     /// </summary>
     public void OpenNewOrResume()
     {
+        Subscribe();
         if (_shotId.HasValue || _loading || _error.Length > 0)
         {
             Open(null);
@@ -77,6 +81,52 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         if (unit != _draft.TempUnit)
             SetState(() => _draft.TempUnit = unit);
     }
+
+    // Released ShotLoggingGridPage.cs:169 and :1789-1829: a data change from Settings, Beans, or voice
+    // reloads only the matching picker list. The draft values and selections stay. The screen lives as
+    // long as AppRoot, so the subscription is never removed.
+    private void Subscribe()
+    {
+        if (_subscribed)
+            return;
+        _subscribed = true;
+        services.GetRequiredService<IDataChangeNotifier>().DataChanged += OnDataChanged;
+    }
+
+    private void OnDataChanged(object? sender, DataChangedEventArgs e) =>
+        DispatchQueue.MainQueue.DispatchAsync(async () =>
+        {
+            try
+            {
+                await using var scope = services.CreateAsyncScope();
+                var provider = scope.ServiceProvider;
+                switch (e.ChangeType)
+                {
+                    case DataChangeType.BeanCreated:
+                    case DataChangeType.BeanUpdated:
+                    case DataChangeType.BagCreated:
+                    case DataChangeType.BagUpdated:
+                        // Bag rows show the bean name, so a bean change also reloads the bags.
+                        var bags = await provider.GetRequiredService<IBagService>().GetActiveBagsForShotLoggingAsync();
+                        SetState(() => _draft.AvailableBags = bags);
+                        break;
+                    case DataChangeType.EquipmentCreated:
+                    case DataChangeType.EquipmentUpdated:
+                        var equipment = (await provider.GetRequiredService<IEquipmentService>().GetAllActiveEquipmentAsync()).ToList();
+                        SetState(() => _draft.AvailableEquipment = equipment);
+                        break;
+                    case DataChangeType.ProfileCreated:
+                    case DataChangeType.ProfileUpdated:
+                        var users = await provider.GetRequiredService<IUserProfileService>().GetAllProfilesAsync();
+                        SetState(() => _draft.AvailableUsers = users);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error refreshing pickers after data change {ChangeType}", e.ChangeType);
+            }
+        });
 
     protected override Element Body()
     {
@@ -259,7 +309,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 _ => null,
             };
             _scrollRequest++;
-            _centerPending = true;
+            _measuredLists.Clear();
         });
     }
 
@@ -353,13 +403,12 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     // Released centers once when the picker opens (ShotLoggingGridPage.cs:1576-1613). Only the first measure
     // after an open can re-center; later height changes (rotation, Dynamic Type) keep the scroll position.
-    private Element MeasureList(Scroll list) => list.OnGeometryChange(size =>
+    private Element MeasureList(string key, Scroll list) => list.OnGeometryChange(size =>
     {
         var height = (double)size.Height;
         if (height <= 0)
             return;
-        var first = _centerPending;
-        _centerPending = false;
+        var first = _measuredLists.Add(key);
         if (Math.Abs(height - _listHeight) > 0.5)
             SetState(() => { _listHeight = height; if (first) _scrollRequest++; });
     });
@@ -375,7 +424,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         Element body = items.Count == 0
             ? Ui.Label("picker.empty", empty ?? "Nothing to choose from", 16, color: Ui.TextSecondary)
                 .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity)
-            : MeasureList(new Scroll("picker.list")
+            : MeasureList("picker.list", new Scroll("picker.list")
             {
                 Padding = 0,
                 Spacing = 0,
@@ -459,7 +508,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         return PickerPage("picker.numeric",
             PickerHeader(title, ClosePicker, ("Done", () => Commit(() => done(selection.DoneValue)))),
             RangeBar(range, original),
-            MeasureList(new Scroll("picker.values")
+            MeasureList("picker.values", new Scroll("picker.values")
             {
                 Padding = 0,
                 Spacing = 0,
@@ -488,7 +537,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
     {
         var selection = new MassPickerState(range, original, _pickerValue, _pickerChanged, _fullRange);
         void Stage() { _pickerValue = selection.StagedValue; _pickerChanged = selection.HasChanged; }
-        Element Column(string key, IReadOnlyList<int> values, int selected, Action<int> pick) => MeasureList(new Scroll(key)
+        Element Column(string key, IReadOnlyList<int> values, int selected, Action<int> pick) => MeasureList(key, new Scroll(key)
         {
             Padding = 0,
             Spacing = 0,
@@ -520,7 +569,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         return PickerPage("picker.grind",
             PickerHeader("Grind", ClosePicker, ("Done", () => Commit(() => _draft.GrindMicrons = selection.DoneValue))),
             RangeBar(range, _draft.GrindMicrons ?? range.Default),
-            MeasureList(new Scroll("picker.grind.values")
+            MeasureList("picker.grind.values", new Scroll("picker.grind.values")
             {
                 Padding = 0,
                 Spacing = 0,
@@ -536,7 +585,7 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
 
     private Element People()
     {
-        Element Column(string key, int? selectedId, int? centerId, Action<UserProfileDto> pick) => MeasureList(new Scroll(key)
+        Element Column(string key, int? selectedId, int? centerId, Action<UserProfileDto> pick) => MeasureList(key, new Scroll(key)
         {
             Padding = 0,
             Spacing = 0,

@@ -67,9 +67,9 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     // Released BeanPageChrome.StatusBarTint: a Surface box with the height of the top inset, over the page.
     // Opacity is 0.65 while the hero map shows and 1 after the list scrolls past it (BeanPageChrome.cs:220, :365-366).
     // A zero-height frame at the safe-area top, with a background that ignores the top safe area, fills the
-    // status bar region exactly. Known difference: released InputTransparent = true lets a drag in the strip
-    // pan the map. Next has no .allowsHitTesting(false), and a NativeView with UserInteractionEnabled = false
-    // also takes the touch (measured), so a drag that starts in the strip does not pan the map.
+    // status bar region exactly. The background is drawn outside the zero-height frame, so it does not take
+    // touches: a drag at y 55 pans the map in both apps, and a drag at y 38 (status bar content) pans neither
+    // because the system takes it (measured, cc95bfe L1). Released uses InputTransparent = true for the same result.
     private Element StatusBarTint() =>
         new VStack("beans.tint") { Spacing = 0, AccessibilityHidden = true }
             .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0)

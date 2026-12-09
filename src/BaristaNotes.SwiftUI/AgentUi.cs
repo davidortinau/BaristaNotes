@@ -111,9 +111,10 @@ internal static class AgentUi
         string? glyph = null, Color? glyphColor = null, string? status = null, string? accessibilityText = null)
     {
         // Released AgentTiles.InfoTile adds no trailing view without a tap or a status, so no extra 12 pt spacing.
+        // Released trailing column is "Auto": the status keeps its natural width and the value wraps.
         Element? trailing = onTap is not null
-            ? status is null ? Ui.Glyph($"{key}.chevron", Ui.GlyphChevron, 24) : StatusWithChevron($"{key}.status", status)
-            : status is not null ? Ui.Caps($"{key}.status", status, color: Ui.Accent) : null;
+            ? status is null ? Ui.Glyph($"{key}.chevron", Ui.GlyphChevron, 24) : StatusWithChevron($"{key}.status", status).FixedSize(horizontal: true, vertical: false)
+            : status is not null ? Ui.Caps($"{key}.status", status, color: Ui.Accent).FixedSize(horizontal: true, vertical: false) : null;
         var body = new HStack($"{key}.body")
         {
             Spacing = 12,

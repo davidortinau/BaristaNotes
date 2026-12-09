@@ -67,16 +67,14 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
     // Released BeanPageChrome.StatusBarTint: a Surface box with the height of the top inset, over the page.
     // Opacity is 0.65 while the hero map shows and 1 after the list scrolls past it (BeanPageChrome.cs:220, :365-366).
     // A zero-height frame at the safe-area top, with a background that ignores the top safe area, fills the
-    // status bar region exactly. The background is drawn outside the zero-height frame, so it does not take
-    // touches: a drag at y 55 pans the map in both apps, and a drag at y 38 (status bar content) pans neither
-    // because the system takes it (measured, cc95bfe L1). Released uses InputTransparent = true for the same result.
-    // The plain SwiftUI form is .allowsHitTesting(false); Microsoft.SwiftUI.Next .946 has no public C# modifier for
-    // it (runtime gap), so the zero-height frame is the app-side equivalent.
+    // status bar region exactly. Released sets InputTransparent = true; the SwiftUI equivalent is allowsHitTesting(false),
+    // so a drag that starts on the strip pans the map.
     private Element StatusBarTint() =>
         new VStack("beans.tint") { Spacing = 0, AccessibilityHidden = true }
             .Frame(maxWidth: double.PositiveInfinity, minHeight: 0, maxHeight: 0)
             .Background(Ui.Surface.Opacity(_heroPassed ? 1 : 0.65), ignoresSafeAreaEdges: EdgeSet.Top)
-            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top);
+            .Frame(maxWidth: double.PositiveInfinity, maxHeight: double.PositiveInfinity, alignment: Alignment.Top)
+            .AllowsHitTesting(false);
 
     private const double HeroHeight = 372;
 

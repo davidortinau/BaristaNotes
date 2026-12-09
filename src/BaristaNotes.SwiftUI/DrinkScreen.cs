@@ -2,6 +2,7 @@ using BaristaNotes.Core.Models;
 using BaristaNotes.Core.Models.Enums;
 using BaristaNotes.Core.Services;
 using BaristaNotes.Core.Services.DTOs;
+using BaristaNotes.Core.Services.Exceptions;
 using BaristaNotes.Core.Services.Workflows;
 using CoreFoundation;
 using Foundation;
@@ -839,24 +840,34 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         });
     }
 
-    public Task LoadAsync() => ExecuteAsync(async provider =>
+    public Task LoadAsync()
     {
-        var workflow = provider.GetRequiredService<DrinkWorkflow>();
         var generation = ++_loadGeneration;
-        var loaded = await workflow.LoadAsync(_shotId);
-        var draft = new DrinkDraft();
-        workflow.ApplyLoadedData(draft, loaded);
-        // A New drink tap during an edit load restores the kept draft; the late edit load must not replace it.
-        if (generation == _loadGeneration)
-            _draft = draft;
-    });
+        return ExecuteAsync(async provider =>
+        {
+            var workflow = provider.GetRequiredService<DrinkWorkflow>();
+            var loaded = await workflow.LoadAsync(_shotId);
+            var draft = new DrinkDraft();
+            workflow.ApplyLoadedData(draft, loaded);
+            // A New drink tap during an edit load restores the kept draft; the late edit load must not replace it.
+            if (generation == _loadGeneration)
+                _draft = draft;
+        }, generation: generation);
+    }
 
+    // Released ShotLoggingGridPage.cs:233-262: a failed save shows an error toast and keeps the page and its
+    // draft. It does not set the page error, so a tab trip and return keeps the draft.
     private Task SaveAsync() => ExecuteAsync(async provider =>
     {
         if (_saving) return;
         _saving = true;
         try
         {
+            if (_draft.SelectedBagId is null)
+            {
+                _toast.Error("Please select a bag");
+                return;
+            }
             var editing = _shotId.HasValue;
             var shot = await provider.GetRequiredService<DrinkWorkflow>().SaveAsync(_draft, _shotId);
             _logger.LogInformation("Saved shot {ShotId}", shot.Id);
@@ -870,14 +881,26 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
                 _draft = draft;
             }
         }
+        catch (ValidationException vex)
+        {
+            _toast.Error(vex.Errors.SelectMany(e => e.Value).FirstOrDefault() ?? "Invalid input");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save drink");
+            _toast.Error($"Failed to save: {ex.Message}");
+        }
         finally
         {
             _saving = false;
         }
     }, showLoading: false);
 
-    private async Task ExecuteAsync(Func<IServiceProvider, Task> operation, bool showLoading = true)
+    // A load passes its generation. When a later Open or OpenNewOrResume changed the generation, the late
+    // result must not write the page error or the loading flag of the newer screen.
+    private async Task ExecuteAsync(Func<IServiceProvider, Task> operation, bool showLoading = true, int? generation = null)
     {
+        bool Current() => generation is not int g || g == _loadGeneration;
         if (showLoading)
             SetState(() => { _loading = true; _error = ""; });
         try
@@ -888,11 +911,16 @@ internal sealed class DrinkScreen(ServiceProvider services, Action<string> navig
         catch (Exception ex)
         {
             _logger.LogError(ex, "Drink operation failed");
-            _error = ex.Message;
+            if (Current())
+                _error = ex.Message;
         }
         finally
         {
-            DispatchQueue.MainQueue.DispatchAsync(() => SetState(() => _loading = false));
+            DispatchQueue.MainQueue.DispatchAsync(() =>
+            {
+                if (Current())
+                    SetState(() => _loading = false);
+            });
         }
     }
 }

@@ -153,6 +153,17 @@ internal sealed class OsmBeanMap : MKMapView
     private static (double Latitude, double Longitude) FromMercator(double x, double y) =>
         (Math.Atan(Math.Exp(y / MercatorExtent * Math.PI)) * 360 / Math.PI - 90, x / MercatorExtent * 180);
 
+    // Released RetryClicked: hide the error and refresh the map. The flag is reset so a new failure shows again.
+    public void RetryTiles()
+    {
+        _tileErrorSent = false;
+#if DEBUG
+        OsmTileOverlay.ForceFailure = false;
+#endif
+        foreach (var overlay in Overlays ?? [])
+            (RendererForOverlay(overlay) as MKTileOverlayRenderer)?.ReloadData();
+    }
+
     private void ReportTileError(NSError error)
     {
         _logger.LogWarning("Beans map tile request failed: {Error}", error.LocalizedDescription);
@@ -286,8 +297,22 @@ internal sealed class OsmBeanMap : MKMapView
     // OpenStreetMap tile policy needs an app User-Agent, so the overlay loads the tiles itself.
     private sealed class OsmTileOverlay(OsmBeanMap map) : MKTileOverlay("https://tile.openstreetmap.org/{z}/{x}/{y}.png")
     {
+#if DEBUG
+        // Test hook: BN_FORCE_TILE_ERROR=1 fails each tile load until the first Retry map tap.
+        internal static bool ForceFailure = Environment.GetEnvironmentVariable("BN_FORCE_TILE_ERROR") == "1";
+#endif
+
         public override void LoadTileAtPath(MKTileOverlayPath path, MKTileOverlayLoadTileCompletionHandler result)
         {
+#if DEBUG
+            if (ForceFailure)
+            {
+                var forced = new NSError(NSError.NSUrlErrorDomain, (nint)(-1009));
+                map.ReportTileError(forced);
+                result(null, forced);
+                return;
+            }
+#endif
             var request = new NSMutableUrlRequest(URLForTilePath(path));
             request["User-Agent"] = TileUserAgent;
             NSUrlSession.SharedSession.CreateDataTask(request, (data, response, error) =>

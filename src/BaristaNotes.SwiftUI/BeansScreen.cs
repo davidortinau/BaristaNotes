@@ -84,7 +84,7 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
         tiles.Add(ready ? MapTile() : new Spacer("beans.hero").Frame(height: HeroHeight).Background(Ui.Surface));
         // Released BeanMapView error row under the map.
         if (ready && _mapError is not null)
-            tiles.Add(Ui.ErrorTile("beans.map.error", _mapError));
+            tiles.Add(MapErrorTile(_mapError));
         tiles.Add(Header());
         if (_loading)
             tiles.Add(new Progress("beans.loading").Frame(maxWidth: double.PositiveInfinity, minHeight: 160).Background(Ui.Surface));
@@ -167,6 +167,37 @@ internal sealed class BeansScreen(ServiceProvider services, Action<string> navig
             View = _map,
             AccessibilityText = "Bean origin map",
         }.Frame(maxWidth: double.PositiveInfinity, minHeight: HeroHeight, maxHeight: HeroHeight);
+    }
+
+    // Released BeanMapView error row: the message and a "Retry map" button (BeanMapView.cs:66-74, :434-452).
+    private Element MapErrorTile(string message) =>
+        new HStack("beans.map.error")
+        {
+            Spacing = 12,
+            Children =
+            [
+                Ui.ErrorTile("beans.map.error.message", message),
+                new Button("beans.map.retry")
+                {
+                    AccessibilityText = "Retry map",
+                    Action = RetryMap,
+                    Children =
+                    [
+                        Ui.Label("beans.map.retry.text", "Retry map", 14, bold: true, color: Ui.Surface)
+                            .Padding(EdgeSet.Horizontal, 12)
+                            .Frame(minHeight: 44)
+                            .ContentShape(Shape.Rectangle)
+                    ]
+                }.ButtonStyle(PrimitiveButtonStyle.Plain),
+            ]
+        }
+        .Padding(EdgeSet.Trailing, 12)
+        .Background(Ui.Error);
+
+    private void RetryMap()
+    {
+        SetState(() => _mapError = null);
+        _map?.RetryTiles();
     }
 
     // Released filter bar (BeanPageChrome): the selected country and an "All beans" button on the row surface.

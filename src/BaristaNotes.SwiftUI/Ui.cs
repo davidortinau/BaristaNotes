@@ -172,14 +172,21 @@ internal static class Ui
     // Scroll with 1pt Outline lines between Surface tiles. The area below the last tile stays Surface,
     // as the released pages fill it with a Surface spacer row.
     // Released CollectionView lists (Equipment, Profiles) use the divider color below the last row: pass outlineFill.
-    public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false) =>
-        new Scroll(key)
+    // endLine adds a 1pt line after the last tile: the released list rows have a 1pt bottom margin, and the released
+    // detail grids end on a zero-height row. The released Agent ScrollBody ends on its spacer with no line: pass false.
+    public static Element TileScroll(string key, IEnumerable<Element> tiles, bool outlineFill = false, bool endLine = true)
+    {
+        Element stack = new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() };
+        if (endLine)
+            stack = stack.Padding(EdgeSet.Bottom, 1);
+        return new Scroll(key)
         {
             Padding = 0,
             BackgroundLight = outlineFill ? "#D7C5B2" : "#FCEFE1",
             BackgroundDark = outlineFill ? "#5A463B" : "#48362E",
-            Children = [new VStack($"{key}.tiles") { Spacing = 1, Children = tiles.ToArray() }.Padding(EdgeSet.Bottom, 1).Background(Outline)],
+            Children = [stack.Background(Outline)],
         };
+    }
 
     // Released AdaptiveTwoLineTile: caps label over a bold line, with a trailing element.
     public static Element TwoLine(string key, string label, string subtitle, double size, Element trailing, Action tap, Element? leading = null, double spacing = 8, double minHeight = 80,

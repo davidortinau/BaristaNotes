@@ -86,7 +86,7 @@ internal static class AgentUi
     // Released ScrollBody(): tiles with 1pt lines, then a 16pt Surface spacer.
     // Measured on iOS: the Outline tile stack fills the viewport, so Outline (not Surface) shows below the spacer.
     public static Element ScrollBody(string key, IEnumerable<Element> tiles) =>
-        Ui.TileScroll(key, outlineFill: true, tiles: tiles.Append(new VStack($"{key}.end").Frame(maxWidth: double.PositiveInfinity, minHeight: 16, maxHeight: 16).Background(Ui.Surface)));
+        Ui.TileScroll(key, outlineFill: true, endLine: false, tiles: tiles.Append(new VStack($"{key}.end").Frame(maxWidth: double.PositiveInfinity, minHeight: 16, maxHeight: 16).Background(Ui.Surface)));
 
     public static Element SectionLabel(string key, string text) =>
         Ui.Caps(key, text).LineLimit(1)

@@ -11,22 +11,25 @@ namespace BaristaNotes.Services.Agent.Testing;
 /// link this same file, so both apps get the same bytes for the same request.
 /// <c>BN_AGENT_FIXTURE=loaded</c> serves the pick; <c>error</c> fails only
 /// <c>GET proposals/{id}</c> with HTTP 500, so the Proposal route shows its error state.
+/// <c>ordered</c>, <c>stale</c> and <c>removed</c> copy the server transitions that a fixed
+/// pick cannot reach: an order that arrives while the cart is ready, a price change at BUY
+/// (HTTP 409), and a cart that was removed.
 /// </summary>
-public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
+public sealed class AgentFixtureHandler(string mode) : HttpMessageHandler
 {
     public const string EnvironmentVariable = "BN_AGENT_FIXTURE";
 
     /// <summary>A reserved host (RFC 2606). The handler is the primary handler, so it is never resolved.</summary>
     public static readonly Uri BaseAddress = new("http://agent-fixture.invalid/");
 
-    /// <summary>Returns the fixture when the variable is "loaded" or "error"; otherwise null.</summary>
+    /// <summary>Returns the fixture for a known mode; otherwise null.</summary>
     public static AgentFixtureHandler? FromEnvironment() =>
-        Environment.GetEnvironmentVariable(EnvironmentVariable) switch
-        {
-            "loaded" => new AgentFixtureHandler(failProposal: false),
-            "error" => new AgentFixtureHandler(failProposal: true),
-            _ => null,
-        };
+        Environment.GetEnvironmentVariable(EnvironmentVariable) is { } mode
+        && mode is "loaded" or "error" or "ordered" or "stale" or "removed"
+            ? new AgentFixtureHandler(mode)
+            : null;
+
+    const string StaleNote = "The price changed from €17.50 to €19.25 since I picked it. Run the agent again for a fresh pick.";
 
     static readonly Guid RunId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000001");
     static readonly Guid ProposalId = Guid.Parse("6f1c2a50-0000-4000-8000-000000000002");
@@ -40,10 +43,11 @@ public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
 
     static readonly CheckInStatus CheckIn = new(Started.AddDays(-3), Due: false, []);
 
-    ProposalStatus _status = ProposalStatus.Proposed;
+    ProposalStatus _status = mode == "removed" ? ProposalStatus.CartRemoved : ProposalStatus.Proposed;
     string? _note;
-    string? _cartId;
+    string? _cartId = mode == "removed" ? "fixture-cart" : null;
     string? _checkoutUrl;
+    string? _orderNumber;
 
     Proposal CurrentProposal() => new(
         ProposalId, RunId, ForBagId: 1, ForBeanName: "Fixture House Blend",
@@ -60,7 +64,7 @@ public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
         ],
         Unknowns: ["The roast date is not on the shop page."],
         IsFavoriteReorder: false, BudgetLeft: 42.50m,
-        Status: _status, ActionNote: _note, CartId: _cartId, CheckoutUrl: _checkoutUrl, OrderNumber: null,
+        Status: _status, ActionNote: _note, CartId: _cartId, CheckoutUrl: _checkoutUrl, OrderNumber: _orderNumber,
         CreatedAt: Started.AddSeconds(40));
 
     IReadOnlyList<LedgerEntry> Ledger() =>
@@ -87,9 +91,10 @@ public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
             (true, "proposals") => Json<IReadOnlyList<Proposal>>([CurrentProposal()], AgentJsonContext.Default.IReadOnlyListProposal),
             (true, _) when path == $"runs/{RunId}" => Json(Run, AgentJsonContext.Default.RunInfo),
             (true, _) when path == $"runs/{RunId}/ledger" => Json(Ledger(), AgentJsonContext.Default.IReadOnlyListLedgerEntry),
-            (true, _) when path == proposalPath => failProposal
+            (true, _) when path == proposalPath => mode == "error"
                 ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
-                : Json(CurrentProposal(), AgentJsonContext.Default.Proposal),
+                : GetProposal(),
+            (false, _) when path == $"{proposalPath}/cart" && mode == "stale" => Conflict(),
             (false, _) when path == $"{proposalPath}/cart" => Act(ProposalStatus.CartReady, "Cart ready. Open it to place the order.", "fixture-cart", "https://example.invalid/cart/fixture-cart"),
             (false, _) when path == $"{proposalPath}/dismiss" => Act(ProposalStatus.Dismissed, null, null, null),
             (false, _) when path == $"{proposalPath}/never-roaster" => Act(ProposalStatus.Dismissed, "You will not get picks from Wickerline Coffee again.", null, null),
@@ -97,6 +102,30 @@ public sealed class AgentFixtureHandler(bool failProposal) : HttpMessageHandler
         };
         response.RequestMessage = request;
         return Task.FromResult(response);
+    }
+
+    /// <summary>Server OrderRecorder: the shop webhook marks a ready cart as ordered.</summary>
+    HttpResponseMessage GetProposal()
+    {
+        if (mode == "ordered" && _status == ProposalStatus.CartReady)
+        {
+            _status = ProposalStatus.Ordered;
+            _orderNumber = "1042";
+        }
+
+        return Json(CurrentProposal(), AgentJsonContext.Default.Proposal);
+    }
+
+    /// <summary>Server POST cart: the recheck finds a new price, so the pick is stale.</summary>
+    HttpResponseMessage Conflict()
+    {
+        _status = ProposalStatus.Stale;
+        _note = StaleNote;
+        return new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = new StringContent($"{{\"error\":\"{System.Text.Json.JsonEncodedText.Encode(StaleNote)}\"}}",
+                System.Text.Encoding.UTF8, "application/json"),
+        };
     }
 
     HttpResponseMessage Act(ProposalStatus status, string? note, string? cartId, string? checkoutUrl)
